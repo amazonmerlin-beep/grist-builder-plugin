@@ -8,7 +8,7 @@
 
   const guides = () => (e.doc.Guides || []).slice().sort((a, b) => (a.Ordre || 0) - (b.Ordre || 0));
   // « Vos guides » : ceux dont le premier public est votre rôle (l'administration lit aussi ceux du pilotage)
-  const pourMoi = g => { const p = (g.Public || [])[0]; const r = e.moi.role; return p === r || (r === 'admin' && p === 'df'); };
+  const pourMoi = g => (g.Public || [])[0] === e.moi.role;
   const courant = () => { const l = guides(); return l.find(g => g.Cle === e.arg.guide) || l.find(pourMoi) || l[0]; };
   const imageDiff = (nom, alt) => `<img data-image="${esc(nom)}" alt="${alt}" loading="lazy">`;
 
