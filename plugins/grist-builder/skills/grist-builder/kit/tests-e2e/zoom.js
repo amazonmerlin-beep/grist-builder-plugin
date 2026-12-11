@@ -41,7 +41,7 @@ async function principal() {
       ecrans++;
       const ok = m.contenu <= m.visible + 1;
       if (!ok) { debordements++; await capturerModule(page, module, `zoom-${role}-${vue || 'accueil'}`); }
-      console.log(`${role} — ${lib} : module ${m.visible} px, contenu ${m.contenu} px ${ok ? 'ok' : 'DÉBORDE : ' + m.fautifs.join(', ')}`);
+      console.log(`${role} · ${lib} : module ${m.visible} px, contenu ${m.contenu} px ${ok ? 'ok' : 'DÉBORDE : ' + m.fautifs.join(', ')}`);
     }
     await ctx.close();
   }

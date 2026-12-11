@@ -2,13 +2,13 @@
 
 ## Principe
 
-Production en jours, **avec Claude et le kit**, entrée mûre. Étalon : la mission de référence (100 questions, 5 rôles, trois
-niveaux, suivi, relances, synthèse, carte, pièces jointes, exports, comptes en masse, guides) = **2 j**.
+Production en jours, **avec Claude et le kit**, entrée mûre. Étalon : une enquête de 100 questions, 5 rôles,
+trois niveaux, suivi, relances, synthèse, carte, pièces jointes, exports, comptes en masse, guides = **2 j**.
 Toujours présenter le calcul brique par brique : le client voit d'où vient le chiffre.
 
 ## Grille (production)
 
-| Brique | Référence | Règle d'échelle |
+| Brique | Étalon | Règle d'échelle |
 |---|---|---|
 | Questionnaire : catalogue, parcours conditionnels, contrôles, complétude | 0,5 j | 0,1 j par tranche de 20 questions ; +0,1 j s'il y a plusieurs parcours |
 | Rôles et droits | 0,25 j | 0,1 j pour 2 rôles, +0,05 j par rôle en plus |

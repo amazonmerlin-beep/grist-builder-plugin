@@ -4,8 +4,9 @@
 // de forme et les motifs de faille connus avant tout essai.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { jeux } = require('./acces');
-const { TABLES } = require('./modele');
+const { jeux, CONNU, ANON } = require('./acces');
+const { TABLES, PARAMETRES } = require('./modele');
+const { roles, parametresPublics } = require('../projet.config');
 
 const toutes = () => jeux().flatMap(j => j.regles.map(([f, p, memo]) => ({ table: j.table, colonnes: j.colonnes, f, p, memo })));
 const accorde = (p, bit) => new RegExp(`\\+[CRUDS]*${bit}`).test(p);
@@ -80,4 +81,71 @@ test('modèle : colonnes réservées ramenées à leur défaut lors d’un dép�
     assert.deepEqual(c.declencheur, [c.id], `${t}.${c.id} : déclencheur sur la colonne elle-même`);
     assert.match(c.formule, /^\S.* if user\.ShareRef else (value|\(value or .+\))$/, `${t}.${c.id} : ${c.formule}`);
   }
+});
+
+test('règles : « même entité » exige une entité non vide', () => {
+  for (const r of toutes()) {
+    for (const [, o] of r.f.matchAll(/(\w+)\.Entite == user\.Moi\.Entite/g)) {
+      assert.ok(r.f.includes(`${o}.Entite and ${o}.Entite == user.Moi.Entite`), `${r.table} : « ${r.f} » : une ligne sans entité serait lue par un compte sans entité`);
+    }
+  }
+});
+
+test('règles : aucune condition vide sur la table *', () => {
+  for (const j of jeux().filter(x => x.table === '*')) {
+    for (const [f, p] of j.regles) assert.ok(f, `* : « ${p} » sans condition, l'éditeur des règles de Grist refuserait d'enregistrer`);
+  }
+});
+
+test('règles : le rôle effectif n’est jamais testé seul', () => {
+  for (const r of toutes()) {
+    assert.doesNotMatch(r.f, /user\.Moi\.Role_effectif(?!\s*(==|!=|in\b|not in\b))/, `${r.table} : « ${r.f} » : un rôle effectif testé seul reconnaît tout rôle non vide, même retiré de projet.config.js : utiliser CONNU`);
+  }
+});
+
+test('modèle : rôle effectif vide pour un rôle à entité sans entité connue', () => {
+  const c = TABLES.find(t => t.id === 'Annuaire').colonnes.find(x => x.id === 'Role_effectif');
+  assert.ok(c.formule.includes('Entites.lookupOne(Code=$Entite)'), c.formule);
+  assert.ok(c.formule.includes(JSON.stringify(Object.keys(roles).filter(r => roles[r].entite))), c.formule);
+});
+
+// Règle « ouverte » : accorde un droit sans dépendre du rôle, du propriétaire ni du partage (formule vide, ou qui
+// ne lit ni Role_effectif, ni OWNER, ni ShareRef, ni l'adresse du visiteur sans compte, ou qui commence par
+// « not user.Moi.Role_effectif » : comptes non reconnus)
+const ouverte = ([f, p]) => /\+/.test(p)
+  && (!f || !/Role_effectif|OWNER|ShareRef|anon@getgrist\.com/.test(f) || f.startsWith('not user.Moi.Role_effectif'));
+
+test('visiteur sans compte : refusé avant toute règle ouverte aux comptes non reconnus', () => {
+  for (const j of jeux()) {
+    j.regles.forEach((r, i) => {
+      if (!ouverte(r)) return;
+      assert.ok(j.regles.slice(0, i).some(([f, p]) => f === ANON && p === '-CRUD'),
+        `${j.table} (${j.colonnes}) : « ${r[0]} » (${r[1]}) ouverte au visiteur sans compte : [ANON, '-CRUD'] manquant avant`);
+    });
+  }
+  // Exception attendue : les paramètres publics, lus avant ce refus
+  const p = jeux().find(j => j.table === 'Parametres' && j.colonnes === '*').regles;
+  const iPublic = p.findIndex(([f, x]) => f === `${ANON} and rec.Cle in ${JSON.stringify(parametresPublics)}` && x === '+R-CUD');
+  const iRefus = p.findIndex(([f, x]) => f === ANON && x === '-CRUD');
+  assert.ok(iPublic >= 0, 'Parametres : lecture des paramètres publics par le visiteur sans compte');
+  assert.ok(iRefus > iPublic, 'Parametres : paramètres publics ouverts avant le refus du visiteur sans compte');
+});
+
+test('paramètres publics', () => {
+  assert.ok(parametresPublics.includes('titre'), 'le titre est public');
+  for (const k of parametresPublics) assert.ok(PARAMETRES.some(([c]) => c === k), `paramètre public « ${k} » absent de PARAMETRES`);
+  assert.ok(PARAMETRES.some(([k]) => !parametresPublics.includes(k)), 'sans clé non publique, un compte connecté qui ne peut pas écrire sa connexion serait pris pour un visiteur sans compte');
+});
+
+test('règles : Ma_ligne lisible sur sa seule ligne', () => {
+  const js = jeux();
+  const i = js.findIndex(j => j.table === 'Annuaire' && j.colonnes === 'Ma_ligne');
+  const iTout = js.findIndex(j => j.table === 'Annuaire' && j.colonnes === '*');
+  assert.ok(i >= 0, 'jeu Annuaire / Ma_ligne absent');
+  assert.ok(i < iTout, 'le jeu Annuaire / Ma_ligne précède Annuaire / *');
+  assert.deepEqual(js[i].regles.map(([f, p]) => [f, p]), [
+    ['user.Access in [OWNER]', '+R'],
+    [`${CONNU} and rec.Email == user.Email`, '+R'],
+    ['', '-R'],
+  ]);
 });

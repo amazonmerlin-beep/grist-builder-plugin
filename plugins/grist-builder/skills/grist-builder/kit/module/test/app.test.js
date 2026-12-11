@@ -65,3 +65,24 @@ test('action en échec : le rejet est rattrapé et signalé à l\'écran, jamais
     assert.equal(vus.length, 1, 'une action réussie ne signale rien');
   } finally { C.toast = toastOrigine; console.error = erreurOrigine; }
 });
+
+test('visiteur sans compte : invité à se connecter ; compte connecté non reconnu : écran inchangé', () => {
+  const C = globalThis.Formulaire.core;
+  const moi = C.etat.moi, params = C.etat.params;
+  try {
+    C.etat.params = { titre: 'Enquête', lien_document: 'https://grist.exemple.org/o/equipe/doc/abc123?style=singlePage', contact_email: 'contact@exemple.org' };
+    C.etat.moi = { ...C.moiDepuis(null), anonyme: true };
+    const v = A.vues.inconnu.rendre();
+    assert.match(v, /Connectez-vous pour accéder à Enquête/);
+    assert.ok(v.includes('href="https://grist.exemple.org/o/equipe/login?next=%2Fdoc%2Fabc123%3Fstyle%3DsinglePage" target="_blank"'), v);
+    assert.match(v, /<b>contact@exemple\.org<\/b>/);
+    assert.match(A.bandeau(), /Non connecté/);
+    C.etat.params = { titre: 'Enquête' };
+    assert.match(A.vues.inconnu.rendre(), /Utilisez le bouton « Se connecter » de la page Grist/, 'sans lien du document');
+    C.etat.moi = { ...C.moiDepuis(null), email: 'x@exemple.org', anonyme: false };
+    const w = A.vues.inconnu.rendre();
+    assert.match(w, /pas encore enregistré/);
+    assert.doesNotMatch(w, /Connectez-vous/);
+    assert.doesNotMatch(A.bandeau(), /Non connecté/);
+  } finally { C.etat.moi = moi; C.etat.params = params; }
+});

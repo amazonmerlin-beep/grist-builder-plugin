@@ -7,7 +7,9 @@ services:
   grist:
     image: gristlabs/grist:latest
     ports:
-      - "${GRIST_PORT:-8484}:8484"
+      # Lié à 127.0.0.1 : la connexion de test (/test/login) ouvre n'importe quel compte ; publiée sur toutes les
+      # interfaces, elle serait ouverte au réseau local et au VPN
+      - "127.0.0.1:${GRIST_PORT:-8484}:8484"
     environment:
       APP_HOME_URL: "http://localhost:${GRIST_PORT:-8484}"
       GRIST_SESSION_SECRET: "grist-local-seulement"
@@ -17,8 +19,9 @@ services:
       GRIST_ADMIN_EMAIL: "proprietaire@projet.test"
       # Sans cela, Grist 1.7+ renvoie tout vers l'assistant /boot.
       GRIST_IN_SERVICE: "true"
-      # Comme la plupart des instances publiques : connexion obligatoire, pas d'accès anonyme.
-      GRIST_FORCE_LOGIN: "true"
+      # Connexion forcée par défaut : le visiteur sans compte (partage par lien public) ne s'y voit pas. Pour le
+      # tester : GRIST_FORCE_LOGIN=false, sur un autre port et un autre nom de projet (references/permissions.md, « Tester »)
+      GRIST_FORCE_LOGIN: "${GRIST_FORCE_LOGIN:-true}"
       GRIST_ANON_PLAYGROUND: "false"
       GRIST_SINGLE_ORG: "docs"
       GRIST_ORG_IN_PATH: "false"

@@ -17,10 +17,30 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
 
 - Attribut utilisateur sur la table par défaut : `user.Moi` = la ligne de l'Annuaire dont `Email` vaut
   `user.Email`.
-- `Role_effectif` = le rôle si le compte est actif, sinon vide : un compte désactivé est un inconnu.
+- `Role_effectif` = le rôle si le compte est actif et, pour un rôle rattaché à une entité (`entite: true` dans
+  `projet.config.js`), si son entité existe dans `Entites` ; sinon vide. Un compte désactivé, ou un répondant
+  sans entité connue (vide, ou mal saisie : « E01 » suivi d'une espace), est un inconnu. Charger le référentiel
+  `Entites` avant d'ouvrir : sans lui, tous les répondants sont inconnus. Les règles ne reconnaissent que les
+  rôles de la configuration (`CONNU`) : un rôle retiré de `projet.config.js` ne donne plus rien, et le rôle
+  effectif n'est jamais testé seul (`schema/acces.test.js`).
 - Défaut : propriétaires tout, tous les autres **rien** (`-CRUDS`) ; chaque table ouvre ensuite ce qu'il
   faut. Pour chaque permission, **la première règle qui s'applique décide** : l'ordre compte.
 - Règles de colonnes pour protéger les colonnes système (entité, auteur, dates).
+- **Même entité, entité non vide** : `rec.Entite and rec.Entite == user.Moi.Entite`. Sans le premier terme,
+  vide égale vide : un compte sans entité lit et modifie les lignes sans entité, dépôts du formulaire public
+  compris. `schema/acces.test.js` le vérifie.
+- **Visiteur sans compte** (partage par lien public) : Grist l'identifie `anon@getgrist.com`
+  (`ANON` : `user.Email == "anon@getgrist.com"`). `ANON` → `-CRUD` avant la règle qui ouvre chaque table aux
+  comptes non reconnus (Parametres, Connexions, Guides), sauf la lecture des paramètres publics
+  (`parametresPublics` de `projet.config.js` : titre, contact, lien du document) : si la table du widget lui est
+  entièrement fermée, Grist masque la page et le visiteur voit une page vide. `schema/acces.test.js` vérifie que
+  toute règle ouverte aux comptes non reconnus, dans toute table, suit ce refus : l'appliquer aussi aux tables
+  du projet (une demande d'accès, par exemple). Le module le reconnaît et l'invite à se connecter (`widget.md`,
+  « Identité »).
+- **Identité de secours** : colonne `Annuaire.Ma_ligne` (formule `True`), lisible par chacun sur sa seule ligne
+  (règle de colonne : propriétaire `+R`, puis `CONNU and rec.Email == user.Email` → `+R`, puis `-R`), pour tous
+  les rôles, pilotage et administration compris : sinon le module prendrait la première ligne lue pour la leur.
+  Elle sert quand le module ne peut pas écrire sa connexion (`widget.md`).
 - **Les règles de colonne ne décident que R et U ; la création se décide à la règle de table.** Toute règle qui
   ouvre `+C` hors administration contraint donc `newRec` : statut initial, auteur = `user.Moi.id`,
   adresse = `user.Email`, nom = `user.Name`, champs de traitement vides. Sinon on crée une demande déjà
@@ -48,9 +68,10 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
   `+U` (`newRec.`)** en testant sur `newRec` l'entité de la ligne et celle de la ligne référencée (colonne
   calculée `$Parent.Entite if $Parent else ""`). Tester les deux opérations (`AddRecord` **et**
   `UpdateRecord`) dans `tests-e2e/acces.test.js` ; `schema/acces.test.js` signale une règle `+U` en `rec.` seul.
-- **Condition non vide sur la table `*`** : `['', '-CRUDS']` après `[PROPRIO, '+CRUDS']` fonctionne par l'API,
-  mais l'éditeur visuel des règles d'accès de Grist refuse d'enregistrer une condition vide au-dessus d'une
-  autre ; écrire `['user.Access != OWNER', '-CRUDS']` évite tout blocage en interface.
+- **Condition non vide sur la table `*`** (le kit l'applique depuis 0.11) : `['user.Access != OWNER', '-CRUDS']`
+  après `[PROPRIO, '+CRUDS']`. L'éditeur visuel des règles ajoute ses règles intégrées après celles-ci : une
+  condition vide n'y serait plus la dernière et l'écran refuserait d'enregistrer (« Condition cannot be
+  blank »).
 - Relecture automatique sans Grist : `schema/acces.test.js` (`npm test`) vérifie la forme des règles, `newRec`
   hors lecture, `+C` contraint, `+U` sur colonnes de lien/entité non verrouillées (`newRec.`), statut borné,
   garde de doublon, colonnes réservées. La compilation reste contrôlée par `appliquerRegles` (`aclFormulaParsed`).
@@ -67,11 +88,14 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
 ## Pièges vérifiés
 
 - **Tout le monde « Éditeur »** dans Grist, lecteurs compris : le module écrit une ligne de connexion à
-  chaque ouverture ; en « Lecteur », elle est refusée et la personne n'est pas reconnue.
+  chaque ouverture ; en « Lecteur », elle est refusée : le module reconnaît la personne par `Annuaire.Ma_ligne`
+  (kit 0.11), mais elle ne peut rien écrire.
 - **Adresses en minuscules** : Grist compare `user.Email` en minuscules. Le kit normalise à la saisie
   (déclencheur `value.strip().lower()` sur `Annuaire.Email`).
 - **Aucune formule de l'annuaire ne dépend de Connexions** (ni d'une table souvent modifiée) : l'annuaire
   porte l'attribut des règles ; s'il change à chaque ouverture, Grist recharge la page de tout le monde.
+- **Appliquer des règles recharge le document** chez tous les connectés, propriétaire compris : sur un document
+  en service, `npm run regles` hors des heures de saisie.
 - Une table **entièrement fermée** renvoie 403 (pas une liste vide) : le module et les tests doivent le gérer.
 - Les **propriétaires** passent outre toutes les règles : deux ou trois au plus.
 - Les pièces jointes suivent les règles de la cellule qui les référence : une capture d'un guide réservé
@@ -80,10 +104,13 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
   **par-dessus leurs règles** ; la lire, c'est lire leurs valeurs (liste triée, effectifs), quel que soit le
   périmètre du lecteur. Ne jamais la ranger avec les référentiels « lisibles par tout compte reconnu » : lignes
   publiées seulement (`rec.Publie`), colonnes de détail fermées (liste des valeurs) et un test par rôle qui le
-  prouve, publication comprise. Constat de la mission de référence : une table d'indicateurs donnait à chaque département les valeurs
-  de tous les autres, avant la clôture et sous le seuil de publication, alors que le module, lui, attendait.
-- Un lecteur extérieur (partenaire, administration) : règles par ligne (réponses transmises, publication
-  nominative) **et** par colonne (pas de données personnelles, pas de coordonnées exactes).
+  prouve, publication comprise. Constat d'une mission : une table d'indicateurs donnait à chaque entité les
+  valeurs de toutes les autres, avant la clôture et sous le seuil de publication, alors que le module, lui,
+  attendait.
+- Un lecteur extérieur (partenaire, administration) : de préférence aucun accès au document, mais un export
+  agrégé préparé par le pilotage (`arbitrages.md`, « Export pour un destinataire tiers »). S'il lit le
+  document : règles par ligne (réponses transmises) **et** par colonne (pas de données personnelles, pas de
+  coordonnées exactes), et jamais une réponse rattachée au nom de son entité sans l'accord de celle-ci.
 - **Ne jamais écrire dans l'annuaire depuis le module pour une action courante** (CGU, préférences) : chaque
   modification recharge la page de tous. Utiliser une table dédiée, écrite à sa propre adresse
   (`newRec.Email == user.Email` → `+C`).
@@ -127,6 +154,12 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
   donnent jamais plus que le partage) et la notice de confidentialité le dit. `npm run partager` ne fait
   qu'une simulation sans `--oui`. Le widget ne peut pas modifier le partage (ajouter à l'annuaire n'invite pas
   dans Grist).
+- **Un visiteur sans compte lit tout ce qui est ouvert à « tous »** : avec le lien « accès public, éditeur », une
+  règle à condition vide (`['', '+R']`) ou `rec.Email == user.Email` sur Connexions l'ouvre aussi à lui.
+  Constaté : il lisait les paramètres, le guide d'accès et le journal des connexions, et y écrivait. Le Grist
+  local du kit force la connexion par défaut : le cas ne s'y voit qu'avec `GRIST_FORCE_LOGIN=false`
+  (« Tester »). Le vérifier aussi sur l'instance, en navigation privée : page « Connectez-vous », 403 sur les
+  autres tables, écritures refusées.
 - **Fuites par les formules** : une colonne calculée d'une table lisible (statut du dossier, décision recopiée
   d'une autre table, date de référence, échéance, export) révèle ce qu'une règle masque ailleurs. Masquer aussi
   ces colonnes au rôle concerné (`-R` sur la liste des colonnes dérivées), et tester leur valeur censurée.
@@ -146,7 +179,11 @@ annuaire confidentiel, pas de partage nominatif ; avec des invitations, le dire 
   pièces orphelines ; personne d'autre ne les lit) ;
 - modifier les **choix d'une colonne** (liste d'un statut, d'un critère) exige le droit de structure :
   propriétaires seulement. L'administration du module ne peut pas le faire : prévoir une table de référence si
-  la liste doit vivre.
+  la liste doit vivre ;
+- **le visiteur sans compte est lui aussi éditeur** par le lien public : les règles lui ferment les tables
+  (`ANON`), mais rien n'indique qu'elles l'empêchent de forcer le rechargement ou de téléverser des pièces
+  jointes non référencées. Non vérifié : l'essayer par l'API sans clé sur un Grist local sans connexion forcée
+  (« Tester ») et noter le résultat ici.
 
 Vérifié sain pour un non-propriétaire (règle par défaut `-CRUDS`) : `/download` du `.grist`, `/sql`, `/copy`,
 `/compare`, `/attachments/archive`, instantanés, webhooks, ajout d'une colonne à formule, modification des
@@ -165,7 +202,8 @@ les règles ; une connexion à l'adresse d'un autre est refusée.
   doublon par l'administration ; dépôt anonyme dans les colonnes réservées ; colonnes calculées qui recopient
   une donnée masquée ; **chaque table lue par un compte de chaque rôle**, à la recherche de données d'un autre
   périmètre (tables calculées d'abord) ; pièces jointes par rôle ; partage et `/access` ; points d'accès de la liste « vérifié
-  sain ».
+  sain » ; visiteur sans compte (lien ouvert en navigation privée) ; ligne sans entité lue par un compte sans
+  entité ; compte à l'entité vide ou mal saisie ; « Voir en tant que » (le module garde l'identité).
 - Les **garde-fous d'écran** (masquer les avis des autres avant transmission, onglet caché) se documentent
   comme tels dans les arbitrages : ils ne protègent rien contre l'API.
 - Correctifs sur un document existant (essai, recette, livré) sans le reconstruire :
@@ -181,5 +219,13 @@ Pièces jointes : un compte autorisé reçoit 200 sur `/attachments/<id>/downloa
 Formulaire public : `POST /api/s/<clé>/tables/<T>/records` sans authentification crée la ligne ; la lecture
 par la même clé renvoie une liste vide. Couvrir au moins : inconnu, désactivé (lecture **et** écriture), usurpation d'adresse et de nom, chaque rôle
 (lire, modifier, ce qui est refusé), statut hors liste, cloisonnement entre entités, gel après transmission,
-colonnes réservées d'un dépôt anonyme. Calculer les attentes
+colonnes réservées d'un dépôt anonyme, compte sans entité et compte à l'entité inconnue (traités comme
+inconnus), `Ma_ligne` lue par chacun sur sa seule ligne, par aucun compte désactivé. Calculer les attentes
 d'après les données (jamais de liste figée) et ne remettre à zéro que les entités de test.
+
+**Visiteur sans compte** : le Grist local du kit force la connexion par défaut. Pour le voir :
+`GRIST_PORT=8486 GRIST_FORCE_LOGIN=false docker compose -p <nom>-sans-connexion -f grist-local/docker-compose.yml up -d`
+(autre nom de projet, donc volume à part), puis
+`GRIST_PORT=8486 DOC_COURANT=grist-local/doc-8486.json npm run construire` (partage « lien » par défaut) et
+`GRIST_PORT=8486 DOC_COURANT=grist-local/doc-8486.json npm run deployer`. Ouvrir le document en navigation
+privée : page « Connectez-vous » ; par l'API sans clé, 403 sur les autres tables et écritures refusées.

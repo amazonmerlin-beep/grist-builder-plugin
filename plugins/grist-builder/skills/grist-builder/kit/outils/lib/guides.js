@@ -4,7 +4,7 @@
 // En-tête de chaque fichier :
 //   ---
 //   titre: Guide du répondant
-//   public: repondant, partenaire, df, admin      (rôles, ou « inconnu » pour les comptes non reconnus)
+//   public: repondant, pilote, admin      (rôles, ou « inconnu » pour les comptes non reconnus)
 //   ordre: 10
 //   resume: Remplir et transmettre la réponse de l'entité.
 //   ---

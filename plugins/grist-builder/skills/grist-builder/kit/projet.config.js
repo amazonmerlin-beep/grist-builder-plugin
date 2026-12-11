@@ -6,7 +6,11 @@ module.exports = {
   espace: 'Formulaires',             // espace de travail Grist
   titre: 'Enquête exemple',          // titre de la page et du module
   contactEmail: 'contact@example.org',
-  // Rôles de l'annuaire ; « entite » : le compte est rattaché à une entité (département, commune…)
+  // Paramètres lisibles par un visiteur sans compte (partage par lien public) : sans eux, la table du widget lui
+  // serait fermée et Grist afficherait une page vide. Rien d'autre ne lui est ouvert. Au moins un paramètre doit
+  // rester non public : le module reconnaît le visiteur sans compte à ce qu'il ne lit que ceux-ci.
+  parametresPublics: ['titre', 'contact_nom', 'contact_email', 'lien_document'],
+  // Rôles de l'annuaire ; « entite » : le compte est rattaché à une entité (collectivité, antenne, commune…)
   roles: {
     repondant: { libelle: 'Répondant', entite: true },
     pilote: { libelle: 'Équipe de pilotage', entite: false },

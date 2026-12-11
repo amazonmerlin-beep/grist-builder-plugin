@@ -15,11 +15,14 @@ function lireCache() {
   try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch (e) { return {}; }
 }
 
+// Cache indexé par instance et par compte : avec deux Grist locaux (GRIST_PORT), la clé de l'un n'est plus envoyée
+// à l'autre (401). Les anciennes entrées, indexées par adresse seule, sont ignorées et recréées.
 async function cle(email, nom) {
   const cache = lireCache();
-  if (cache[email]) return cache[email];
+  const id = `${BASE}|${email}`;
+  if (cache[id]) return cache[id];
   const k = await cleApiTest(BASE, email, nom);
-  cache[email] = k;
+  cache[id] = k;
   fs.writeFileSync(CACHE, JSON.stringify(cache, null, 1));
   return k;
 }

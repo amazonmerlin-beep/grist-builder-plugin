@@ -34,7 +34,7 @@ async function auditer(module, ecran) {
     const onglets = (config.onglets[role] || [[null, 'accueil']]);
     for (const [vue, lib] of onglets) {
       if (vue) { await module.evaluate(v => Formulaire.app.aller(v), vue); await pause(800); }
-      await auditer(module, `${role} — ${lib}`);
+      await auditer(module, `${role} · ${lib}`);
     }
     await ctx.close();
   }

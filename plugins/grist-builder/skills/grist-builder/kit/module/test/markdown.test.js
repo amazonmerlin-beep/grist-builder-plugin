@@ -31,7 +31,7 @@ test('images : figure avec légende, résolution par la fonction fournie', () =>
 });
 
 test('liens : web, courriel, ancre ; tout autre schéma reste du texte', () => {
-  assert.match(M.versHtml('[site](https://anct.gouv.fr)'), /<a href="https:\/\/anct\.gouv\.fr" target="_blank" rel="noopener">site<\/a>/);
+  assert.match(M.versHtml('[site](https://exemple.org)'), /<a href="https:\/\/exemple\.org" target="_blank" rel="noopener">site<\/a>/);
   assert.match(M.versHtml('[écrire](mailto:a@b.fr)'), /href="mailto:a@b\.fr"/);
   assert.match(M.versHtml('[plus bas](#comptes)'), /data-ancre="comptes"/);
   assert.equal(M.versHtml('[piège](javascript:alert)'), '<p>piège</p>');

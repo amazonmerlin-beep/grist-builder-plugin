@@ -164,8 +164,8 @@ const cibleRef = c => (/^Ref(List)?:(.+)$/.exec(c.type) || [])[2];
   // Pages : on retire toutes les pages créées avec les tables, on crée la page du module
   const vues = await g.sql(doc, 'select id from _grist_Views');
   if (vues.length) await g.appliquer(doc, vues.map(v => ['RemoveView', v.id]));
-  // Le widget est rattaché à Parametres, lisible par tous : Grist n'affiche pas un widget dont la
-  // table est entièrement fermée à l'utilisateur (cas d'un compte non reconnu).
+  // Le widget est rattaché à Parametres, lisible par tous (le visiteur sans compte n'en lit que les paramètres
+  // publics) : Grist n'affiche pas un widget dont la table est entièrement fermée à l'utilisateur.
   const tSupport = (await g.sql(doc, "select id from _grist_Tables where tableId = 'Parametres'"))[0].id;
   const r = await g.appliquer(doc, [['CreateViewSection', tSupport, 0, 'custom', null, null]]);
   const { viewRef, sectionRef } = r.retValues[0];
@@ -193,7 +193,7 @@ const cibleRef = c => (/^Ref(List)?:(.+)$/.exec(c.type) || [])[2];
   if (o.partage === 'lien') partage['everyone@getgrist.com'] = 'editors';
   for (const p of o.proprietaires) partage[p] = 'owners';
   if (Object.keys(partage).length) await g.partager(doc, partage);
-  etape(`Partage : ${o.partage === 'lien' ? 'lien (tout compte connecté, filtré par l’annuaire)' : 'invitations nominatives'}`);
+  etape(`Partage : ${o.partage === 'lien' ? 'lien (tout compte connecté, et tout visiteur sans compte si l’instance l’admet : filtrés par l’annuaire et les règles d’accès)' : 'invitations nominatives'}`);
 
   // Contrôle
   const [nb] = await g.sql(doc, "select (select count(*) from _grist_Tables where tableId not like '_grist%') as tables, (select count(*) from _grist_Views) as pages, (select count(*) from _grist_ACLRules) as regles");

@@ -1,4 +1,4 @@
-// Formulaire.core — données, identité, écritures, pièces jointes, composants d'interface de base.
+// Formulaire.core : données, identité, écritures, pièces jointes, composants d'interface de base.
 (function (L) {
   'use strict';
   const TABLES = L.CONFIG.tablesModule;
@@ -42,15 +42,42 @@
     try {
       const r = await grist.docApi.applyUserActions([['AddRecord', 'Connexions', null, { Version: version }]]);
       moi = (await lireTable('Connexions')).find(c => c.id === r.retValues[0]) || null;
-    } catch (e) { moi = null; }   // lecture seule (rôle « Lecteur ») : identité inconnue
-    etat.moi = moiDepuis(moi);
+    } catch (e) { moi = null; }   // lecture seule ou « Voir en tant que » : replis ci-dessous
+    // Sans connexion écrite : la ligne de l'annuaire dont Ma_ligne est lisible (une cellule refusée arrive ['C'],
+    // décodée en null). Sans ligne de connexion, moi.ligne est nul : la veille ne voit pas un changement de rôle
+    // dans ce mode
+    if (!moi) {
+      const a = (await lireTable('Annuaire')).find(x => x.Ma_ligne === true);
+      if (a) moi = { Email: a.Email, Nom: a.Nom, Role: a.Role_effectif || '', Entite: a.Role_effectif ? a.Entite : '', Connu: !!a.Role_effectif, Compte: a.id, id: null };
+    }
+    // Compte absent de l'annuaire : sa dernière connexion, s'il n'y a qu'une adresse visible
+    if (!moi) {
+      const cx = await lireTable('Connexions');
+      const adresses = [...new Set(cx.map(c => c.Email).filter(Boolean))];
+      moi = adresses.length === 1 ? cx.sort((x, y) => (y.Le || 0) - (x.Le || 0))[0] : null;
+    }
+    // Visiteur sans compte : sa connexion est refusée et il ne lit que les paramètres publics. Parametres illisible
+    // ou vide : compte non reconnu, pas visiteur
+    const publics = L.CONFIG.parametresPublics || [];
+    const ps = etat.doc.Parametres || [];
+    const anonyme = !moi && publics.length > 0 && ps.length > 0 && ps.every(p => publics.includes(p.Cle));
+    etat.moi = { ...moiDepuis(moi), anonyme };
     return etat.moi;
   }
   /** Identité d'après la ligne de connexion (ses formules suivent l'annuaire : un compte accepté devient connu). */
   function moiDepuis(c) {
     return c
-      ? { email: c.Email || '', nom: c.Nom || c.Email || '', role: c.Role || '', entite: c.Entite || '', connu: !!c.Connu, compte: c.Compte || null, ligne: c.id }
-      : { email: '', nom: '', role: '', entite: '', connu: false, compte: null, ligne: null };
+      ? { email: c.Email || '', nom: c.Nom || c.Email || '', role: c.Role || '', entite: c.Entite || '', connu: !!c.Connu, compte: c.Compte || null, ligne: c.id, anonyme: false }
+      : { email: '', nom: '', role: '', entite: '', connu: false, compte: null, ligne: null, anonyme: false };
+  }
+  // Même forme que le lien « Se connecter » de Grist : connexion au niveau de l'organisation, next = chemin du
+  // document relatif à l'organisation, requête comprise ; jamais l'adresse complète
+  function lienConnexion(adresse) {
+    try {
+      const u = new URL(adresse);
+      const m = /^(\/o\/[^/]+)(\/.*)$/.exec(u.pathname);
+      return `${u.origin}${m ? m[1] : ''}/login?next=${encodeURIComponent((m ? m[2] : u.pathname) + u.search)}`;
+    } catch (e) { return ''; }
   }
   const estAdmin = () => etat.moi && etat.moi.role === 'admin';
 
@@ -58,6 +85,8 @@
   function messageErreur(e) {
     const m = String((e && e.message) || e || '');
     if (/access|denied|Blocked|permission|refus/i.test(m)) return "Cette modification n'est pas autorisée pour votre compte.";
+    // Pas le mot « connexion » : il apparaît dans le nom de la table Connexions
+    if (/failed to fetch|network|réseau|timeout|timed out|disconnect|socket/i.test(m)) return 'La connexion a été interrompue : la modification n’est pas enregistrée. Réessayez dans un instant.';
     return 'Enregistrement impossible : ' + m.slice(0, 160);
   }
   // Tables à relire après une écriture : la table écrite et celles dont les formules en dépendent
@@ -133,6 +162,9 @@
   // ------------------------------------------------------------------ interface de base
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const racine = () => document.getElementById('app');
+  // Libellé d'onglet (texte brut, échappé une fois) : sa largeur en gras est réservée (ui.css, .lib-onglet),
+  // l'onglet courant ne pousse pas ses voisins
+  const libelleOnglet = texte => `<span class="lib-onglet" data-lib="${esc(texte)}"><span>${esc(texte)}</span></span>`;
   function toast(msg, type) {
     let z = document.querySelector('.toasts');
     if (!z) { z = document.createElement('div'); z.className = 'toasts'; z.setAttribute('role', 'status'); document.body.appendChild(z); }
@@ -156,13 +188,23 @@
       if (!/nouvelle fenêtre/i.test(a.textContent)) a.insertAdjacentHTML('beforeend', '<span class="sr-only"> (nouvelle fenêtre)</span>');
     });
   }
-  /** Fenêtre modale ; boutons : [{ libelle, valeur, classe }] ; renvoie la valeur du bouton (ou null). */
-  function fenetre(titre, contenu, { boutons = [{ libelle: 'Fermer', valeur: null, classe: 'secondaire' }], large = false, avant = null } = {}) {
+  /**
+   * Fenêtre modale ; renvoie la valeur du bouton choisi (ou null : Échap, croix, clic sur le voile).
+   * boutons : [{ libelle, valeur, classe }] ; [] : aucune action (la fenêtre se ferme par Échap ou par sa croix).
+   * large : fenêtre plus large. cote : panneau à droite, pleine hauteur, fermé par sa croix.
+   * avant(valeur) : appelé au clic d'un bouton ; false garde la fenêtre ouverte.
+   * apresOuverture(v, fermer) : appelé une fois la fenêtre affichée et focalisée (v : le voile) ; fermer(valeur)
+   * la ferme avec cette valeur (liens du contenu). Le corps défile seul : titre et boutons restent visibles.
+   */
+  function fenetre(titre, contenu, { boutons = [{ libelle: 'Fermer', valeur: null, classe: 'secondaire' }], large = false, cote = false, avant = null, apresOuverture = null } = {}) {
     return new Promise(resoudre => {
       const v = document.createElement('div');
-      v.className = 'voile';
-      v.innerHTML = `<div class="fenetre${large ? ' fenetre-large' : ''}" role="dialog" aria-modal="true" aria-labelledby="titre-fenetre">
-        <h2 id="titre-fenetre">${esc(titre)}</h2><div class="corps">${contenu}</div>
+      v.className = cote ? 'voile voile-cote' : 'voile';
+      const tete = cote
+        ? `<div class="fenetre-tete"><h2 id="titre-fenetre">${esc(titre)}</h2><button type="button" class="fenetre-croix" aria-label="Fermer"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`
+        : `<h2 id="titre-fenetre">${esc(titre)}</h2>`;
+      v.innerHTML = `<div class="fenetre${large ? ' fenetre-large' : ''}${cote ? ' cote' : ''}" role="dialog" aria-modal="true" aria-labelledby="titre-fenetre">
+        ${tete}<div class="corps">${contenu}</div>
         <div class="actions">${boutons.map((b, i) => `<button type="button" class="btn ${b.classe || ''}" data-i="${i}">${esc(b.libelle)}</button>`).join('')}</div></div>`;
       // RGAA 7.1, 12.8 : focus placé dans la fenêtre, maintenu à l'intérieur (Tab), rendu à l'élément
       // d'origine à la fermeture ; Échap ferme ; le reste de la page est inerte pendant l'ouverture
@@ -186,14 +228,21 @@
       v.addEventListener('click', e => {
         const b = e.target.closest('[data-i]');
         if (b) { const val = boutons[+b.dataset.i].valeur; if (!avant || avant(val) !== false) fermer(val); }
+        else if (e.target.closest('.fenetre-croix')) fermer(null);
         else if (e.target === v) fermer(null);
       });
       document.addEventListener('keydown', clavier);
       signalerNouvellesFenetres(v);
       document.body.appendChild(v);
       if (app) app.inert = true;
-      const premier = v.querySelector('.corps input, .corps textarea, .corps select') || v.querySelector('.actions .btn:not(.secondaire)') || v.querySelector('.actions .btn');
+      const premier = v.querySelector('.corps input, .corps textarea, .corps select') || v.querySelector('.actions .btn:not(.secondaire)') || v.querySelector('.actions .btn') || v.querySelector('.fenetre-croix');
       if (premier) premier.focus();
+      else {
+        // Rien à focaliser : la fenêtre elle-même, sinon le focus resterait derrière la page rendue inerte (RGAA 7.1, 12.8)
+        const f = v.querySelector('.fenetre');
+        if (f) { f.setAttribute('tabindex', '-1'); f.focus(); }
+      }
+      if (apresOuverture) apresOuverture(v, fermer);
     });
   }
   const confirmer = (titre, texte, libelle = 'Confirmer') =>
@@ -248,9 +297,26 @@
     }).join('');
   }
 
+  // ------------------------------------------------------------------ export CSV
+  // Un texte saisi qui commence par = + - @, une tabulation ou un retour chariot serait exécuté par le tableur à
+  // l'ouverture (un lien peut y envoyer les cellules voisines à un tiers) : l'apostrophe le garde comme texte.
+  // Indicateur UTF-8 en tête pour le tableur. Liste : valeurs jointes par « | » ; nombre : virgule décimale.
+  function csv(entetes, lignes, { sep = ';' } = {}) {
+    const cellule = v => {
+      if (v === null || v === undefined) return '';
+      if (Array.isArray(v)) v = v.join(' | ');
+      if (typeof v === 'number') return String(v).replace('.', ',');
+      let s = String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      if (/[";\r\n,\t]/.test(s) || s.includes(sep)) s = `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    return '\uFEFF' + [entetes, ...lignes].map(l => l.map(cellule).join(sep)).join('\r\n') + '\r\n';
+  }
+
   L.core = {
-    TABLES, etat, charger, lireTable, param, identifier, moiDepuis, estAdmin, appliquer, maj, ajouter, messageErreur,
-    televerser, infosPiecesJointes, lirePiece, esc, racine, toast, fenetre, confirmer, signalerNouvellesFenetres,
-    signalerEnregistre, trier, enteteTri,
+    TABLES, etat, charger, lireTable, param, identifier, moiDepuis, lienConnexion, estAdmin, appliquer, maj, ajouter,
+    messageErreur, televerser, infosPiecesJointes, lirePiece, esc, racine, libelleOnglet, toast, fenetre, confirmer,
+    signalerNouvellesFenetres, signalerEnregistre, trier, enteteTri, csv,
   };
 })(globalThis.Formulaire = globalThis.Formulaire || {});

@@ -1,4 +1,4 @@
-// Formulaire.app — coquille : démarrage, identité, onglets par rôle, rendu, rafraîchissement, veille, historique.
+// Formulaire.app : coquille, démarrage, identité, onglets par rôle, rendu, rafraîchissement, veille, historique.
 (function (L) {
   'use strict';
   const C = L.core, CONFIG = L.CONFIG;
@@ -20,7 +20,7 @@
   function bandeau() {
     const m = C.etat.moi, esc = C.esc;
     return `<header class="bandeau"><h1><span class="bandeau-sur">${esc(C.param('sous_titre', ''))}</span>${esc(C.param('titre', CONFIG.titre))}</h1>
-      <div class="qui"><b>${esc(m.nom || m.email)}</b><br>${esc(libelleRole(m.role))}</div></header>`;
+      <div class="qui">${m.anonyme ? '<b>Non connecté</b>' : `<b>${esc(m.nom || m.email)}</b><br>${esc(libelleRole(m.role))}`}</div></header>`;
   }
   // Hauteur de l'en-tête fixe : les colonnes collantes se placent juste dessous ; 0 quand il ne colle pas
   // (petite largeur ou petite hauteur, zoom à 200 % : voir ui.css). Même chose pour l'en-tête d'une fiche
@@ -68,7 +68,7 @@
     // RGAA 8.3 et 8.5-8.6 : langue de la page, titre qui dit l'écran affiché
     document.documentElement.lang = 'fr';
     const libVue = (ongletsDuRole().find(o => o[0] === ongletDe(e.vue)) || [])[1];
-    document.title = [libVue, C.param('titre', CONFIG.titre)].filter(Boolean).join(' — ');
+    document.title = [libVue, C.param('titre', CONFIG.titre)].filter(Boolean).join(' · ');
     const memeVue = derniereVue === e.vue + JSON.stringify(e.arg);
     const defil = memeVue ? window.scrollY : 0;
     // Même écran redessiné : les sections dépliées le restent (repérées par leur id, sinon par leur position :
@@ -77,7 +77,7 @@
     const ouverts = memeVue ? new Set([...C.racine().querySelectorAll('#contenu details')].map((d, i) => (d.open ? d.id || 'i' + i : null)).filter(Boolean)) : new Set();
     const focus = memeVue ? repererFocus() : null;
     C.racine().innerHTML = `<div class="entete">${bandeau()}` +
-      (ong.length ? `<nav class="onglets" aria-label="Rubriques">${ong.map(([v, l]) => `<button type="button" data-vue="${v}"${v === ongletDe(e.vue) ? ' aria-current="page"' : ''}>${C.esc(l)}${htmlPastille(pastille(v))}</button>`).join('')}</nav>` : '') +
+      (ong.length ? `<nav class="onglets" aria-label="Rubriques">${ong.map(([v, l]) => `<button type="button" data-vue="${v}"${v === ongletDe(e.vue) ? ' aria-current="page"' : ''}>${C.libelleOnglet(l)}${htmlPastille(pastille(v))}</button>`).join('')}</nav>` : '') +
       `</div><main class="contenu" id="contenu">${vue.rendre()}</main>`;
     C.signalerNouvellesFenetres(C.racine());
     if (ouverts.size) C.racine().querySelectorAll('#contenu details').forEach((d, i) => { if (ouverts.has(d.id || 'i' + i)) d.open = true; });
@@ -264,6 +264,15 @@
   vues.inconnu = {
     rendre() {
       const m = C.etat.moi, esc = C.esc;
+      // Visiteur sans compte (partage par lien public) : il ne lit que les paramètres publics ; on l'invite à se
+      // connecter, sur la page de connexion de Grist qui le ramène au document
+      if (m.anonyme) {
+        const lien = C.lienConnexion(C.param('lien_document'));
+        return `<div class="colonne"><h2>Connectez-vous pour accéder à ${esc(C.param('titre', CONFIG.titre))}</h2>
+          <p class="intro">Connectez-vous avec l'adresse à laquelle l'invitation a été envoyée.</p>
+          ${lien ? `<p><a class="btn" href="${esc(lien)}" target="_blank" rel="noopener">Se connecter</a></p>` : '<p>Utilisez le bouton « Se connecter » de la page Grist.</p>'}
+          <p>Une question : ${esc(C.param('contact_nom', 'l’équipe du projet'))}, <b>${esc(C.param('contact_email', CONFIG.contactEmail))}</b>.</p></div>`;
+      }
       // Guides « Informations » (CONFIG.guidesEnFin : confidentialité, CGU) en liens ouverts dans une fenêtre ;
       // les autres guides lisibles par un inconnu s'affichent ici
       const enFin = CONFIG.guidesEnFin || [];
@@ -308,7 +317,7 @@
     veiller();
   }
 
-  L.app = { actions, vues, pastilles, aller, rendre, rafraichir, memoriser, demarrer, libelleRole, ongletsDuRole,
+  L.app = { actions, vues, pastilles, aller, rendre, rafraichir, memoriser, demarrer, libelleRole, ongletsDuRole, bandeau,
     // Règles pures, testées sans navigateur (module/test/app.test.js)
     regles: { natureFocus, redessinPermis, argClicOnglet, garder } };
 })(globalThis.Formulaire = globalThis.Formulaire || {});

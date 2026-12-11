@@ -5,6 +5,7 @@
 const { roles, titre, contactEmail } = require('../projet.config');
 
 const ROLES = Object.keys(roles);
+const ROLES_ENTITE = ROLES.filter(r => roles[r].entite);
 const TZ = 'DateTime:Europe/Paris';
 const STATUTS = ['Brouillon', 'Transmis'];
 const DATETIME = { dateFormat: 'DD/MM/YYYY', isCustomDateFormat: true, timeFormat: 'HH:mm', isCustomTimeFormat: true };
@@ -49,7 +50,13 @@ const TABLES = [
       { id: 'Actif', type: 'Bool', label: 'Actif', options: { widget: 'Switch' } },
       // Lu par les règles d'accès. Aucune formule de l'annuaire ne doit dépendre de Connexions :
       // chaque ouverture recalculerait les droits et rechargerait la page de tout le monde.
-      { id: 'Role_effectif', type: 'Text', label: 'Rôle effectif', formule: '$Role if $Actif and $Email else ""' },
+      // Elle lit Entites, qui change rarement : modifier Entites recalcule l'attribut des règles.
+      {
+        id: 'Role_effectif', type: 'Text', label: 'Rôle effectif',
+        formule: `$Role if $Actif and $Email and ($Role not in ${JSON.stringify(ROLES_ENTITE)} or Entites.lookupOne(Code=$Entite)) else ""`,
+        description: 'Lu par les règles d’accès : vide si le compte est désactivé, ou si son rôle demande une entité absente du référentiel (vide ou mal saisie).',
+      },
+      { id: 'Ma_ligne', type: 'Bool', label: 'Ma ligne', formule: 'True', description: 'Lisible sur sa seule ligne : identité du module quand il ne peut pas écrire sa connexion (« Voir en tant que »).' },
     ],
   },
   {
@@ -98,6 +105,11 @@ const PARAMETRES = [
   ['titre', titre, 'Titre affiché en haut du module'],
   ['contact_nom', 'Équipe du projet', 'Nom du contact affiché aux répondants'],
   ['contact_email', contactEmail, 'Adresse de contact affichée aux comptes non reconnus'],
+  ['lien_document', '', 'Adresse du document donnée aux répondants, terminée par ?style=singlePage (P majuscule) : sert au lien « Se connecter » du visiteur sans compte'],
+  // Textes fournis et validés par le client (son délégué à la protection des données) ; vides, ils ne s'affichent pas
+  ['mention_coordonnees', '', 'Mention courte affichée à côté des coordonnées demandées : qui les voit, combien de temps elles sont gardées. Vide : rien ne s’affiche'],
+  ['consigne_champs_libres', '', 'Rappel affiché sous chaque zone de texte libre (par exemple : n’y écrivez ni nom ni donnée sensible). Vide : rien ne s’affiche'],
+  ['consigne_pieces_jointes', '', 'Rappel affiché en tête des pièces jointes. Vide : rien ne s’affiche'],
 ];
 
 module.exports = { TABLES, PARAMETRES, ROLES, STATUTS, reservee };

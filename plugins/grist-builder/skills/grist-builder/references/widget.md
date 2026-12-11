@@ -9,7 +9,9 @@
 - **Accès complet** : `grist.ready({ requiredAccess: 'full' })`. Le widget lit et écrit avec les droits de
   la personne connectée ; ce sont les règles d'accès qui protègent, pas le JavaScript.
 - **Rattacher le widget à une table lisible par tous** (Parametres dans le kit). Grist n'affiche pas un
-  widget dont la table est fermée à l'utilisateur, et un compte non reconnu verrait une page vide.
+  widget dont la table est fermée à l'utilisateur, et un compte non reconnu verrait une page vide. Un visiteur
+  sans compte (partage par lien public, `anon@getgrist.com`) doit lui aussi lire quelques lignes de cette table
+  (titre, contact, lien du document), et rien d'autre (`permissions.md`) : table entièrement fermée, page vide.
 
 ## Le chargeur : public ou local
 
@@ -32,7 +34,21 @@ L'API du widget ne donne ni adresse ni rôle. Procédé du kit :
 4. la règle `rec.Email == user.Email` interdit d'écrire l'adresse d'un autre : pas d'usurpation.
 
 Ne pas mémoriser l'identité dans le navigateur : en changeant de compte dans le même onglet, elle resterait
-l'ancienne. Un compte en lecture seule ne peut pas écrire sa connexion : tout le monde doit être « Éditeur ».
+l'ancienne.
+
+**Quand l'écriture de la connexion échoue** (« Voir en tant que » des permissions avancées, compte en lecture
+seule), `identifier()` du kit se replie : 1. la ligne de l'annuaire dont `Ma_ligne` est lisible (chacun ne la
+lit que sur sa propre ligne, `permissions.md`) ; 2. pour un compte absent de l'annuaire, sa dernière connexion
+s'il n'y a qu'une adresse visible ; 3. sinon `moi.anonyme` si le compte ne lit que les paramètres publics
+(visiteur sans compte), compte non reconnu dans les autres cas. Sans ligne de connexion, `moi.ligne` est nul :
+la veille ne voit pas un changement de rôle dans ce mode. Sans ce repli, « Voir en tant que » affiche « compte
+non reconnu », a fortiori après un remplacement du document, qui vide le journal des connexions. Tout le monde
+reste « Éditeur » : c'est la voie normale.
+
+**Visiteur sans compte** (`moi.anonyme`) : bandeau « Non connecté », écran « Connectez-vous » avec un bouton
+« Se connecter » (`core.lienConnexion`, voir « Connexion depuis le widget ») et le contact ; aucune connexion
+écrite. Au moins un paramètre doit rester non public : sinon un compte connecté qui ne peut pas écrire sa
+connexion passerait pour un visiteur sans compte.
 
 **Ne jamais écrire dans l'annuaire pour une action courante.** L'annuaire porte les droits : toute
 modification de cette table recharge le document chez tous les connectés. Acceptation des CGU,
@@ -54,6 +70,14 @@ préférences, dernière visite : chacune dans sa propre table, écrite par un d
   (marque verte 2 s, annonce « Modification enregistrée. » dans une zone `role="status"` hors de la racine
   redessinée). Une phrase « Les modifications sont enregistrées automatiquement. » en tête des écrans de
   réglages. Sans retour, une utilisatrice non technicienne ne sait pas si sa correction est prise.
+- **État d'enregistrement durable** (saisie longue ; motif, non fourni par le kit) : un emplacement fixe du
+  bandeau, de **largeur réservée** : un texte qui change de longueur (« Enregistré le 5 nov. à 0 h 05 ») décalait
+  le bandeau de 37 px au premier clic. Quand tout va bien ou pendant l'écriture, une **icône seule** (SVG :
+  enregistré, en cours), le texte en infobulle (`title`) et pour les lecteurs d'écran (`sr-only`). Seul l'échec
+  s'écrit en toutes lettres, en rouge, avec « Réessayer » : c'est le seul cas où la personne doit agir. L'état
+  vit hors du rendu (une variable de la vue). L'état de départ vient de la date de dernière modification de la
+  réponse : une colonne à déclencheur `modif` (`NOW()`), à ajouter au modèle du projet (`Reponses` du kit n'a
+  que `Modifie_par`). Une seule zone annoncée : ne pas doubler l'annonce de `signalerEnregistre`.
 - **Redessiner seulement si les données ont changé**, pour les relectures périodiques (60 à 90 s) et
   `grist.onRecords`, qui ne signale que la table du widget. Jamais pendant une saisie de texte ni une fenêtre
   ouverte. **Un choix** (liste, case, bouton radio, champ fichier) **redessine après sa propre écriture** : Chrome
@@ -212,6 +236,36 @@ Motifs retenus après une revue design complète d'un outil de dépôt et d'éva
   (après `ui.css` et les feuilles du projet) : à spécificité égale, ils l'emportent. Chaque règle porte en
   commentaire le constat qu'elle corrige ; les fusionner dans les feuilles du projet une fois la recette passée.
 
+## Stabilité de la mise en page et taille du cadre
+
+- **Le cadre du widget est bien plus petit que la fenêtre** : Grist prend environ 290 px en largeur et 125 px en
+  hauteur, panneaux ouverts (barre et titre de section en haut, panneau de gauche, marges, barre de
+  défilement ; le cadre commence à 102 px du haut et 266 px de la gauche). Une fenêtre de 1 366 × 768 donne un
+  cadre de 1 075 × 641 ; une fenêtre de 900 × 800, un cadre de 609 × 673. Mesuré : bandeau, onglets et barre
+  d'action collée prenaient 28 % du cadre à 1 366 × 768, et 45 à 53 % à 900 × 800. Choisir une **taille de
+  cadre de référence** pour l'écran étroit (par exemple 626 × 815), y dessiner les planches (`arbitrages.md`),
+  prévoir un repli de la mise en page sous 860 px de large.
+- **Lien du document avec `?style=singlePage`** (P majuscule) : Grist masque ses panneaux et le cadre gagne en
+  largeur (de 1 109 à 1 349 px sur un écran courant) (`livraison.md`).
+- **Pas de barre collée au bas d'un cadre réduit** : elle mange de la hauteur ; l'action principale va en fin de
+  contenu (« Formulaires et fiches de saisie », parcours d'un répondant).
+- **Redessin sans saut** (motif à porter selon le projet) : avant de redessiner le même écran, noter un
+  **repère** (un élément visible dans la moitié haute, hors des éléments collants) et sa position, puis rétablir
+  le défilement pour qu'il reste à la même place : un champ qui apparaît plus haut ne déplace plus la page.
+  Ajouter une réserve en bas de page le temps du redessin (la page ne se raccourcit pas sous le lecteur), rendre
+  aussi les défilements internes (colonnes, listes) et le focus. Un seul redessin par choix : deux redessins de
+  suite (la partie, puis l'écran entier au retour de Grist) perdaient défilement et focus. Décider de redessiner
+  en comparant les données, pas les arguments sérialisés.
+- **Éléments collants** : calés sur leur place naturelle (`top` égal à leur position sans défilement), jamais
+  plus hauts que l'écran ; `overscroll-behavior: contain` sur une colonne qui défile seule ;
+  `html { scrollbar-gutter: stable }`, pour que l'apparition de la barre de défilement ne décale rien.
+- **Place réservée pour ce qui apparaît** : repères « à remplir », messages et état d'enregistrement ont une
+  place fixe ; les captures des guides gardent leurs dimensions (`vue-aide.js`) ; l'onglet courant passe en gras
+  sans pousser ses voisins (`core.libelleOnglet`, `.lib-onglet`).
+- **Focus clavier jamais caché** sous le bandeau ou une barre collée : `scroll-padding-top` et
+  `scroll-padding-bottom` à la hauteur des éléments collés.
+- Contrôle : `livraison.md`, « Tests », stabilité de la mise en page.
+
 ## Formulaires et fiches de saisie
 
 Règles d'un consultant, appliquées et validées sur une fiche de saisie en plusieurs étapes. Composants :
@@ -220,7 +274,8 @@ Règles d'un consultant, appliquées et validées sur une fiche de saisie en plu
 **Règles**
 - **Pas de texte qui explique le métier** : ni « À faire : … », ni description de groupe, ni note « lecture seule tant
   que… ». Des données et des repères seulement ; une aide devient au plus un **exemple dans le champ vide**
-  (`exemple` → `placeholder`, qui n'est pas une étiquette).
+  (`exemple` → `placeholder`, qui n'est pas une étiquette). Exceptions : la consigne de réponse d'une question
+  et la consigne de minimisation, une phrase sous le champ (`c.consigne`, `fiche.js`).
 - **Champs nets** : groupes titrés, sans description ; **jamais un champ court à côté d'une zone de texte** (hauteurs
   inégales) : des champs courts en ligne, ou des zones de texte entre elles ; seule exception voulue, la note à côté
   de sa justification. **Pas de barre de couleur épaisse** (bord gauche de 3 px) : cadre fin et fond teinté ; sections
@@ -247,6 +302,7 @@ Règles d'un consultant, appliquées et validées sur une fiche de saisie en plu
 |---|---|---|
 | Champ | `F.champ(c, valeur, { lecture, erreur })` | Libellé relié, `data-col`, zone d'erreur `err-<col>` masquée ; `c.type` : `texte`, `zone`, `nombre`, `liste`, `choix`, `segments`, `note`, `interrupteur`, `case` ; `zeroVide: true` pour une colonne numérique ou une référence (vide = 0 dans Grist) |
 | Repère | `requis: true`, et au besoin `repere: '<mot>'` | « à remplir » tant que vide (« <mot> · à remplir ») ; `F.majRepere(el)` le met à jour après une écriture sans redessin |
+| Consigne | `c.consigne` (texte : consigne de réponse) ; sous une zone de texte, le paramètre `consigne_champs_libres` s'y ajoute ; `consigne: false` retire tout | Paragraphe `consigne-champ` sous le champ, relié par `aria-describedby` ; rien si tout est vide |
 | Segments | `type: 'segments', valeurs: [3 à 5 valeurs]` | Boutons radio dans un `fieldset` ; le premier, « — », efface (lu « Non renseigné ») ; une valeur hors liste est montrée « (hors liste) », jamais effacée |
 | Note | `type: 'note'` (`max`, 10 par défaut), `F.paire(note, justification)` | « / 10 » visible, « (note sur 10) » lu ; la justification à côté |
 | Interrupteur | `type: 'interrupteur'` | Case à cocher `role="switch"` |
@@ -290,6 +346,47 @@ A.actions.saisie = el => C.maj('Dossiers', e.arg.id, { [el.dataset.col]: F.valeu
   .then(() => { F.majRepere(el); C.signalerEnregistre(el.closest('.segments') || el); });
 ```
 
+**Parcours d'un répondant (questionnaire long ; motif, non fourni par le kit)**
+
+Le kit garde des onglets par rôle (`projet.config.js`) ; pour un questionnaire long, le motif suivant a été
+retenu sur planches (`arbitrages.md`). Le choisir de même, puis adapter les tests (`livraison.md`, « Quand la
+navigation change »).
+- **Pas d'onglets pour le répondant** : tout est un parcours. Un **point d'entrée** s'affiche à chaque
+  ouverture, hors des étapes, avec un seul bouton « Reprendre à l'étape N » (la première étape incomplète) ; on
+  n'y revient pas depuis le parcours. Puis les **étapes** à la suite (parties du questionnaire, pièces jointes,
+  envoi), sans regroupement en blocs : « N étapes faites sur M » (étapes obligatoires seulement), marque
+  « Facultatif » sur les étapes facultatives, état « À compléter » pour une étape non commencée. Une question
+  qui oriente le parcours reste à sa place dans les étapes, pas sur l'accueil. La liste des étapes est une
+  navigation (liens), distincte de la frise d'états d'un cycle.
+- **Navigation** : un lien « Précédent » au-dessus du titre de l'étape, un bouton « Suivant » à la fin, **aucune
+  barre fixe**, sur tous les écrans, étroits compris. Sous 860 px, la liste des étapes se replie en une ligne
+  collée sous le bandeau (jauge, compte, « Toutes les étapes », qui ouvre la même liste par-dessus la page ;
+  Échap la referme). Pour un questionnaire, cela remplace `F.piedSection` (précédent et suivant ensemble en
+  pied).
+- **Aide en panneau latéral** : `C.fenetre(titre, contenu, { cote: true, boutons: [] })` (pleine hauteur, croix,
+  focus gardé dans le panneau) ; l'aide se lit sans quitter l'étape.
+- **Champ prérempli depuis le compte** (courriel connu par la ligne de connexion) : modifiable, écrit **une
+  seule fois**, à l'affichage de l'étape qui le demande, s'il est vide et si la réponse est modifiable. Le ranger
+  avec les questions préremplies : une étape ne doit pas passer pour commencée du seul fait du préremplissage
+  (sinon « À compléter » disparaît).
+- **« Ne sait pas »** (ou « Non connu ») sur toute question technique obligatoire, en réponse exclusive : la
+  cocher décoche le reste, et inversement.
+- **Envoi** : un commentaire facultatif et une case « Nous certifions que la réponse est complète » ; ni nom ni
+  date à ressaisir.
+- **Libellés des choix** : reformuler une question peut rendre bancals les choix du document du client ; une
+  table `valeur → libellé affiché` dans la vue, la valeur enregistrée inchangée (`donnees.md`, « Valeurs des
+  choix gelées à l'ouverture »).
+- **Données personnelles à l'écran** : une mention courte (paramètre `mention_coordonnees` : qui voit les
+  coordonnées, combien de temps elles sont gardées, que le destinataire d'un export ne les reçoit pas) dans un
+  encadré « Vos coordonnées » à côté des questions de coordonnées, avec un lien vers la notice
+  (`data-action="voir-guide" data-cle="confidentialite"`) ; la consigne de minimisation sous chaque zone de
+  texte libre (`fiche.js`) et en tête des pièces jointes (`C.param('consigne_pieces_jointes')`). Ces paramètres
+  sont vides par défaut (rien ne s'affiche) et leurs textes validés par le client. **Jamais deux rappels sur le
+  même écran.** À la **première arrivée** d'un compte, un encadré à côté du point d'entrée ; ensuite la notice
+  reste dans l'aide. La première arrivée se lit dans Connexions (au plus une ligne à l'adresse du compte :
+  celle de l'ouverture en cours), sans table de plus. Un remplacement du document vide ce journal : tout le
+  monde repasserait en première arrivée (déduction non vérifiée).
+
 ## Saisir en lisant une pièce
 
 Quand la saisie se fait en lisant les pièces du dossier (grille de notation, contrôle de complétude), la pièce
@@ -320,12 +417,17 @@ du document ouvert (identifiant, adresse blob) se garde dans la vue, pour qu'un 
   collante), jamais en bas après 29 lignes ;
   « ← Précédent · Dossier 3 sur 12 · Suivant → » dans l'ordre de la commission ; un mode **Projeter** (plein
   écran si le cadre l'autorise, texte agrandi, sans onglets ni actions d'administration, Échap pour sortir).
-- **Connexion depuis le widget** (bouton « Se connecter » de l'écran « compte non reconnu ») : lien `target="_top"`
-  vers `<origine>/login?next=<chemin>`, où `next` est un **chemin relatif** (`/o/<org>/doc/<urlId>`), jamais
-  l'adresse complète : une instance hébergée la colle derrière son domaine
-  (`https://grist.numerique.gouv.fr/https://…`, page introuvable). Adresse du document : celle du document
-  ouvert (jeton du widget), le paramètre seulement en secours ; un paramètre copié d'un autre document renvoie
-  ailleurs après la connexion.
+- **Connexion depuis le widget** (bouton « Se connecter » du visiteur sans compte ou du compte non reconnu) :
+  reprendre la forme du lien « Se connecter » de Grist lui-même, à relever sur l'instance, c'est-à-dire une
+  connexion au niveau de l'organisation : `<origine>/o/<org>/login?next=<chemin du document relatif à
+  l'organisation, requête comprise>` (par exemple `next=/doc/<urlId>?style=singlePage`) ; sans `/o/<org>` dans
+  l'adresse, `<origine>/login?next=<chemin>`. `core.lienConnexion(adresse)` du kit la calcule. `next` n'est
+  **jamais l'adresse complète** : une instance la colle derrière son domaine (`https://<instance>/https://…`, page
+  introuvable), une autre répond 404. Le lien s'ouvre dans un nouvel onglet (`target="_blank" rel="noopener"`,
+  annoncé). Adresse : le paramètre `lien_document`, relu sur l'instance après chaque livraison ; un paramètre
+  copié d'un autre document, ou qui a perdu sa requête, renvoie ailleurs. **Changement en 0.11** : l'adresse ne
+  vient plus du jeton du widget, et le lien n'est plus en `target="_top"`. Le `baseUrl` du jeton finit en
+  `/api/docs/<docId>` : il ne donne ni l'adresse fixe du document ni `?style=singlePage`.
 
 ## Pièces jointes
 
@@ -364,6 +466,11 @@ un PDF dans un cadre à cette adresse : passer par un blob.
 
 - **Échapper tout texte** venant du document avant de l'insérer en HTML : réponses, guides, et contenus saisis
   par des tiers dans un export (`html.escape` côté formule).
+- **Export CSV** : une réponse qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot devient
+  une formule dans le tableur du client (un lien peut y envoyer les cellules voisines à un tiers).
+  `core.csv(entetes, lignes)` la préfixe d'une apostrophe, met entre guillemets ce qui contient séparateur,
+  guillemet ou retour à la ligne, laisse les nombres tels quels (virgule décimale) et ajoute l'indicateur UTF-8
+  pour le tableur. Les exports XLSX en cellules texte ne sont pas concernés.
 - Bibliothèques externes : version figée **et empreinte SRI** (`integrity`) ; sinon le code chargé agit avec
   les droits de chaque utilisateur. Éviter les versions npm abandonnées (SheetJS : prendre `cdn.sheetjs.com`).
 - **CSS préfixé ou vérifié.** Une classe réutilisée casse la mise en page. La racine du module porte la classe
@@ -381,7 +488,9 @@ un PDF dans un cadre à cette adresse : passer par un blob.
 Ce que le kit fait déjà :
 - langue `fr` et titre de page par écran (8.3, 8.5) ;
 - focus sur le titre à chaque changement d'écran ;
-- fenêtres modales : focus placé, maintenu, rendu à la fermeture, fond `inert` (7.1, 12.8) ;
+- fenêtres modales : focus placé, maintenu, rendu à la fermeture, fond `inert` (7.1, 12.8) ; panneau latéral
+  (`cote: true`) avec une croix nommée « Fermer » ; contenu qui défile sous des boutons toujours visibles ;
+  fenêtre sans bouton focalisée elle-même ;
 - messages en `role="status"` (7.5) ;
 - liens qui ouvrent une nouvelle fenêtre annoncés (13.2) : `core.signalerNouvellesFenetres(el)`, appelé après
   chaque rendu et dans `fenetre()`, ajoute à tout `a[target=_blank]` un texte masqué « (nouvelle fenêtre) » et la

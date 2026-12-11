@@ -19,8 +19,8 @@ widget ; règles ; partage. Le document est **jetable** : on le reconstruit plut
 Une question ne s'appuie jamais sur une information demandée plus loin dans le formulaire : condition
 d'affichage, liste de choix tirée d'une autre table, rattachement à une entité (système, site, lot) déclarée
 dans une partie suivante, contrôle de cohérence avec une réponse à venir. Sinon, la personne qui suit l'ordre
-répond sans pouvoir répondre juste, puis doit revenir corriger. Constat de la mission de référence : les lecteurs se rattachaient en
-partie 2 à des systèmes déclarés en partie 4.
+répond sans pouvoir répondre juste, puis doit revenir corriger. Constat d'une mission : les lecteurs se
+rattachaient en partie 2 à des systèmes déclarés en partie 4.
 - **Au cadrage et à chaque ajout** : pour chaque question, noter ce qu'elle utilise et vérifier que c'est
   demandé avant elle (`cadrage.md`).
 - **Correction** : déclarer l'entité là où elle sert pour la première fois, par une **vraie question** :
@@ -51,7 +51,7 @@ partie 2 à des systèmes déclarés en partie 4.
 - Colonne calculée de type `RefList` : renvoyer une liste d'identifiants (`sorted(ids)`) ; `$Ref.RefList.id` donne
   la liste des identifiants.
 
-## Évolution du schéma : questions désactivées, colonnes renommées, rôles retirés
+## Évolution du schéma et du questionnaire
 
 Quand un projet vit (question passée à `active: false`, colonne renommée, rôle retiré de l'annuaire), le
 document continue de compiler alors que des formules Python, fiches d'indicateurs, exports ou tests deviennent
@@ -63,6 +63,39 @@ périmés. Ajouter des contrôles unitaires (`npm test`) dès le premier changem
 - **Exports, vues et jeux d'essai** : rechercher les identifiants renommés et rôles supprimés (`rg`) dans
   `schema/`, `module/`, `outils/`, `tests-e2e/` et les CSV modèles (un champ renommé non détecté en test
   exporte silencieusement une colonne vide).
+
+**Nouvelle version du questionnaire du client** (document révisé) : 1. ranger le document daté, sans écraser le
+précédent ; 2. en extraire le texte avec ses révisions et ses commentaires (`word/document.xml` et
+`word/comments.xml` d'un `.docx`) ; 3. relever les écarts question par question entre ce document, le catalogue
+et le document en service, en lecture seule ; 4. poser les décisions sur des planches (constat, options,
+recommandation, `arbitrages.md`) ; 5. trancher : le consultant, puis le client ; 6. appliquer dans le catalogue,
+seule source (sinon une reconstruction écrase la correction) ; 7. reconstruire et tester en local ; 8. livrer
+après sauvegarde (`livraison.md`, « Mettre à jour un document déjà livré ») et mettre à jour le suivi. Rester
+fidèle au document du client ; les écarts se proposent en option.
+
+**Retirer une partie entière** : désactiver ses questions (colonnes et textes gardés, réactivables depuis
+l'administration du questionnaire, qui signale une partie sans question active) ; synthèse, statistiques et
+indicateurs ignorent les questions désactivées, et un indicateur sans source se retire. Renuméroter ensuite
+l'**affichage** (parties restantes de 1 à N, parties retirées rangées après) sans toucher aux identifiants de
+colonne (une colonne `P10_…` peut porter la partie 7). Les tests qui exerçaient une mécanique (classement,
+note) dans une partie retirée passent sur une autre question ; ceux du questionnaire réactivent la partie
+retirée le temps du test.
+
+**Valeurs des choix gelées à l'ouverture** : les valeurs d'une liste de choix sont des données ; on les change
+avant l'ouverture, jamais pendant la collecte. Renommer une valeur oblige aussi à reprendre les conditions qui
+la testent (« Autre : précisez »). Pour reformuler sans toucher aux données : une table
+`valeur → libellé affiché` dans le module (`widget.md`).
+
+**Formule de manquants** : une colonne qui compte les réponses manquantes applique la même condition
+d'affichage que le module ; sinon une question masquée par le parcours compte comme manquante.
+
+**Textes réécrits en surcouche** : pour une réécriture des textes (intitulés, consignes, titres de groupe,
+exemples, libellés), un CSV de relecture `cible, cle, champ, numero, actuel, propose, motif`, relu par le
+consultant puis appliqué au catalogue par un script (une surcouche lue par le modèle). Les choix et les
+conditions n'y passent pas : ce sont des données. **La colonne « actuel » se génère depuis l'état d'avant**
+(commit précédent ou document en service), jamais en lisant le catalogue après application : elle vaudrait
+« propose » partout. Contrôle : « actuel » diffère de « propose » sur chaque ligne. Constat : 78 lignes ainsi
+faussées, révélées par la garde de la mise à jour distante (`livraison.md`).
 
 ## Formulaire natif publié (par script)
 
@@ -103,8 +136,9 @@ local, elle se lit dans `home.sqlite3`, table `shares` ; sur une instance distan
 formulaire. La noter dans `Parametres`. Elle change à chaque import.
 
 **Règle d'accès** : `user.ShareRef` → `+C-RUD` sur la table cible (`permissions.md`).
-**En local**, `GRIST_FORCE_LOGIN` impose une connexion même pour ouvrir le formulaire ; sur l'instance, il est
-public. Le formulaire n'a pas de questions conditionnelles : parcours linéaire, explications dans le texte.
+**En local**, `GRIST_FORCE_LOGIN` impose par défaut une connexion même pour ouvrir le formulaire
+(`GRIST_FORCE_LOGIN=false` pour l'essayer sans, `permissions.md`, « Tester ») ; sur l'instance, il est public.
+Le formulaire n'a pas de questions conditionnelles : parcours linéaire, explications dans le texte.
 
 **Piège : « Aucun choix configuré » dans l'éditeur du formulaire.** Un champ de formulaire qui porte ses
 propres réglages (`formRequired`, `question`…, même `{}`) cesse de lire ceux de sa colonne, liste de choix
@@ -136,9 +170,9 @@ formulaire qui doit retrouver le dossier obligerait à exposer la liste des doss
 
 ## Données de démonstration et d'essai
 
-- **Démonstration** (Grist local, atelier) : un script à part (voir la mission de référence `outils/jeu-demo.js`) ; données
-  fictives, vraisemblables (auteurs, dates étalées), jamais touchées par les tests (qui ne remettent à zéro que
-  leurs entités).
+- **Démonstration** (Grist local, atelier) : un script à part (à écrire par projet, par exemple
+  `outils/jeu-demo.js`) ; données fictives, vraisemblables (auteurs, dates étalées), jamais touchées par les
+  tests (qui ne remettent à zéro que leurs entités).
 - **Essai sur une instance réelle** (getgrist.com, instance du client), avec de vrais comptes :
   `node outils/jeu-essai.js [--admin <adresse>] [--repondant <adresse>]`. Entités et lignes « ESSAI »
   inventées, PDF générés marqués « document fictif » (`outils/lib/pdf.js`, sans dépendance) si la table a une

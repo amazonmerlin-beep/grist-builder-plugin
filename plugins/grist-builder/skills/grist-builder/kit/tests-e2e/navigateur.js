@@ -12,7 +12,7 @@ const CAPTURES = path.join(__dirname, 'captures');
 async function navigateur({ largeur = 1360, hauteur = 900 } = {}) {
   // Test LOCAL seulement : le builder (page publique github.io) appelle Grist sur localhost pour
   // les pièces jointes ; Chrome bloque ces appels « réseau local » par défaut. Sur getgrist.com ou
-  // une instance publique, les deux sont publics et la protection ne s'applique pas.
+  // une autre instance publique, les deux sont publics et la protection ne s'applique pas.
   // Chrome tel qu'un utilisateur l'a : aucune protection levée. En local, le widget passe par le chargeur servi
   // par Grist lui-même (construire.js) : sans cela, Chrome bloquerait ses appels vers localhost.
   const b = await chromium.launch({ channel: 'chrome', headless: true });

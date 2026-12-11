@@ -1,6 +1,6 @@
 ---
 name: grist-builder
-description: Use when a consultant scopes, estimates, builds, reworks or delivers a form, survey or business tool on Grist (formulaire, enquête, questionnaire en ligne, collecte de données, dossiers et évaluation, commission) — client needs, day estimates, custom widget, per-role access rules, public forms, attachments, migrating an existing Grist document, Grist MCP or API, .grist delivery.
+description: Use when a consultant scopes, estimates, builds, reworks or delivers a form, survey or business tool on Grist (formulaire, enquête, questionnaire en ligne, collecte de données, dossiers et évaluation, commission): client needs, day estimates, custom widget, per-role access rules, public forms, attachments, migrating an existing Grist document, Grist MCP or API, .grist delivery.
 ---
 
 # grist-builder
@@ -25,19 +25,21 @@ L'estimation dépend de ce niveau ; une entrée floue n'a pas de chiffre ferme.
 | 0. Diagnostic | Les documents du client (et l'accès au document existant) | Classe l'entrée, liste ce qui manque ; clone et profile l'existant | `cadrage.md`, `reprise.md` |
 | 1. Cadrage (si partielle ou floue) | De mener l'échange avec le client (questions fournies) | Écrit la finalité et le catalogue des questions | `cadrage.md` |
 | 2. Estimation | Validation du chiffrage | Calcule brique par brique, présente le calcul | `estimation.md` |
-| 3. Arbitrages | Les décisions du client | Applique les valeurs par défaut, tient la liste | `arbitrages.md` |
+| 3. Arbitrages | Les décisions du client | Applique les valeurs par défaut, tient la liste ; planches d'écran avant le code | `arbitrages.md` |
 | 4. Construction | Rien (sauf question bloquante) | Copie le kit, modèle, règles, formulaire public, module, écrans, reprise des données | `donnees.md`, `permissions.md`, `widget.md`, `mcp-grist.md`, `reprise.md` |
 | 5. Tests | Rien | Droits rôle par rôle, parcours dans Chrome par défaut, captures relues, fluidité, accessibilité | `livraison.md` |
 | 6. Documentation | Relecture des guides | Guides dans l'onglet Aide, support d'atelier | `livraison.md` |
-| 7. Livraison | L'import chez le client | `.grist` vérifié par réimport, passation | `livraison.md` |
+| 7. Livraison | L'import chez le client | `.grist` vérifié par réimport, passation ; mise à jour d'un document en service sans perte | `livraison.md` |
 
 Lire la référence **au moment où la phase commence**, pas avant.
 
 ## Le kit (phase 4)
 
 Socle testé : Grist local et chargeur local du widget, construction du document d'après un schéma (formulaire
-public compris), identité et règles d'accès, squelette du module (veille, pastilles d'onglets, boutons
-précédent et suivant du navigateur, composants de formulaire : fiche à étapes et champs, `fiche.js`), déploiement, tests (droits, parcours, accessibilité, zoom), partage, guides (notice de
+public compris), identité et règles d'accès (visiteur sans compte, identité de secours en « Voir en tant
+que »), squelette du module (veille, pastilles d'onglets, boutons précédent et suivant du navigateur, composants
+de formulaire : fiche à étapes et champs, `fiche.js` ; fenêtres et panneau latéral, export CSV neutralisé,
+consignes sous les champs), déploiement, tests (droits, parcours, accessibilité, zoom), partage, guides (notice de
 confidentialité comprise), jeu d'essai, livraison. Il ne contient pas d'écrans métier : ils s'écrivent par projet (`kit/module/src/vue-exemple.js`
 montre le motif).
 
@@ -54,7 +56,7 @@ montre le motif).
 6. Essai sur une instance réelle : nom et `--adresse` distincts de la production, `outils/jeu-essai.js`,
    appels comptés (`livraison.md`).
 
-Prérequis : Node 18 ou plus (22.5 ou plus pour lire un `.grist` avec `node:sqlite`), Docker, Google Chrome.
+Prérequis : Node 20 ou plus (22.5 ou plus pour lire un `.grist` avec `node:sqlite`), Docker, Google Chrome.
 Vérifier et, s'il en manque, le dire au consultant.
 
 ## Signaux d'alerte
@@ -111,6 +113,15 @@ Vérifier et, s'il en manque, le dire au consultant.
 | « Un encart à côté de la question suffit à corriger le parcours » | Une vraie question à sa place : numérotée, obligatoire, au récapitulatif, saisie sur place ; la suite rangée selon la réponse (`donnees.md`) |
 | « Table d'indicateurs : lisible par tous, comme un référentiel » | Ses formules lisent les autres tables par-dessus leurs règles : lignes publiées seulement, colonnes de détail fermées, test par rôle (`permissions.md`) |
 | « Projet commencé avec une version antérieure du kit : il a les nouveautés » | Non : liste de mise à niveau à reprendre à chaque version (`livraison.md`) |
+| « Je code l'écran, on ajustera en recette » | Planches d'abord : une par option, à la taille du cadre, option retenue notée, puis le code (`arbitrages.md`) |
+| « L'écran tient sur un 1 366 × 768 » | Le cadre du widget y fait environ 1 075 × 641 : concevoir et tester à la taille du cadre (`widget.md`) |
+| « Une barre d'action collée en bas garde le bouton à portée » | Elle mange la hauteur d'un cadre réduit : « Précédent » en lien au-dessus du titre, « Suivant » en fin d'étape (`widget.md`, « Formulaires ») |
+| « Les tests passent : la mise en page est stable » | Mesurer dans la vraie page Grist, barres de défilement visibles : éléments collants immobiles, aucun décalage au clic ; déplier avant de mesurer (`livraison.md`) |
+| « Le lien public est filtré par l'annuaire : un visiteur sans compte ne voit rien » | Il entre sous `anon@getgrist.com` et lit tout ce qui est ouvert à « tous » : le refuser partout sauf les paramètres publics, sinon page vide (`permissions.md`) |
+| « `rec.Entite == user.Moi.Entite` cloisonne les entités » | Vide égale vide : `rec.Entite and …`, et rôle effectif vide pour un répondant sans entité connue (`permissions.md`) |
+| « Je vérifie l'écran avec “Voir en tant que” » | Le module n'y écrit pas sa connexion : sans `Annuaire.Ma_ligne`, il affiche « compte non reconnu » (`widget.md`, « Identité ») |
+| « La collecte est ouverte, je reconstruis et je remplace le document » | Remplacement seulement sans réponse réelle ; sinon sauvegarde, puis mises à jour ciblées gardées par l'ancienne valeur (`livraison.md`) |
+| « Une question de publication laisse le choix aux entités » | Agrégats par défaut pour une enquête, aucune réponse citée avec le nom de l'entité ; export tiers agrégé, masqué sous un seuil (`arbitrages.md`) |
 
 ## Contribuer au plugin
 

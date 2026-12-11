@@ -1,5 +1,5 @@
 'use strict';
-// Client REST Grist minimal pour Node 18+ (fetch intégré), sans dépendance.
+// Client REST Grist minimal pour Node 20+ (fetch intégré), sans dépendance.
 // Sert à construire le document, déployer le module, gérer les comptes en masse
 // et tester les règles d'accès rôle par rôle.
 

@@ -60,7 +60,7 @@ remplit et transmet sans aide, un pilote voit d'un coup d'œil où en sont les r
 
 - Écrans d'exemple seulement (`vue-exemple.js` : une réponse à deux questions et un tableau de suivi) ;
   aucun écran métier réel n'est dans le kit. Ne pas inventer de données présentées comme réelles.
-- Référence d'origine : la mission de référence (une enquête nationale), hors dépôt.
+- Référence d'origine : une enquête menée pour un client, hors dépôt.
 
 ## Product Principles
 

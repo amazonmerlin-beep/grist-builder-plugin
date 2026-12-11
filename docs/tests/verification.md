@@ -171,7 +171,7 @@ correction : la classe `fenetre-large` de `core.fenetre()` n'avait pas de style 
 
 `claude plugin validate .` : validation réussie, sans avertissement.
 
-## Version 0.8.0 (13/10/2026) : retours de la mission de référence
+## Version 0.8.0 (13/10/2026) : retours d'une mission
 
 Kit copié à neuf (`essai/v08`, Grist local sur le port 8486, une autre mission occupant le 8485), test d'abord :
 
@@ -182,7 +182,7 @@ Kit copié à neuf (`essai/v08`, Grist local sur le port 8486, une autre mission
 | Tests de droits | | 7 / 7 |
 | Parcours Chrome | | 6 / 6 |
 
-Même motif d'abord écrit et éprouvé dans le module la mission de référence (18 parcours, dont deux sur l'historique, et 16 tests de
+Même motif d'abord écrit et éprouvé dans le module de la mission (18 parcours, dont deux sur l'historique, et 16 tests de
 droits verts dans Chrome par défaut, avec le chargeur local).
 
 ## Version 0.9.0 (14/10/2026) : formulaires ergonomiques
@@ -211,3 +211,47 @@ statiques (`fiche.js` + `ui.css`, données fictives), ouvertes dans Chrome par d
 Défauts trouvés sur les pages de démonstration et corrigés : repère masqué affiché en petit tiret (`display`
 l'emportait sur `hidden`) ; contour de focus invisible sur le segment coché (bleu sur bleu) ; liens du pied de section
 de 21 px de haut (portés à 24).
+
+## Version 0.10.0 (13/11/2026) : revue approfondie
+
+Changements : jeton en lecture seule pour les métadonnées des pièces jointes, en écriture pour l'envoi seulement ;
+`schema/acces.test.js` signale une règle `+U` en `rec.` seul quand une colonne d'entité ou de référence reste
+modifiable ; `garder()` affiche l'échec d'une action déléguée. Vérification non consignée au moment de la version ;
+relevé du 11/12/2026 sur le kit 0.10.0 (exporté du commit de la version) :
+
+| Contrôle | Résultat |
+|---|---|
+| Tests unitaires (`npm test`, Node 26.14.0) | 33 / 33 |
+| `claude plugin validate` (marketplace et plugin) | validation réussie, avertissement ICON_MISSING sur le plugin |
+| Tests de droits, parcours Chrome, `test:rgaa`, `test:zoom` sur Grist local | **non lancés** |
+
+## Version 0.11.0 (11/12/2026) : visiteur sans compte, parcours du répondant, données personnelles
+
+Méthode : kit 0.10.0 exporté par
+`mkdir -p essai/v010 && git archive af70980 plugins/grist-builder/skills/grist-builder/kit | tar -x -C essai/v010 --strip-components=5`
+(le chemin du kit compte cinq niveaux ; `essai/` est ignoré par git), nouveaux tests copiés dedans, puis
+`cd essai/v010 && npm test` (avant) ; `npm test` sur le kit 0.11.0 (après). Node 26.14.0. Ni Grist ni Chrome.
+
+| Contrôle | 0.10.0 (avant) | 0.11.0 (après) |
+|---|---|---|
+| `schema/acces.test.js` | **7 échecs sur 14** : rôle effectif d'un rôle à entité sans entité connue, paramètres publics, condition vide sur `*`, rôle effectif testé seul, `Ma_ligne`, « même entité » sans entité non vide, visiteur sans compte | 14 / 14 |
+| `module/test/core.test.js` (nouveau) | **4 échecs sur 4** (export CSV, libellé d'onglet, lien « Se connecter », message d'erreur) | 4 / 4 |
+| `module/test/identite.test.js` (nouveau) | **5 échecs sur 5** | 5 / 5 |
+| `module/test/fenetre.test.js` (nouveau) | **4 échecs sur 4** | 4 / 4 |
+| `module/test/aide.test.js` (nouveau) | **2 échecs sur 2** (place réservée des captures, guide ouvert en fenêtre) | 2 / 2 |
+| `module/test/fiche.test.js` | **1 échec sur 12** (consigne sous le champ) | 12 / 12 |
+| `module/test/app.test.js` | **1 échec sur 5** (visiteur sans compte invité à se connecter) | 5 / 5 |
+| `markdown.test.js`, `tri.test.js` | 11 / 11 | 11 / 11 |
+| `npm test` (total) | 33 réussis, **24 échecs**, sur 57 | **57 / 57** |
+| `node --check` (sources du module, `build.js`, tests, schéma, outils, `tests-e2e`, `projet.config.js`) | | 45 fichiers, sans erreur |
+| Assemblage du module (`node module/build.js`) | | 6 fichiers, 73 Ko de JS, 39 Ko de CSS |
+| `docker compose -f grist-local/docker-compose.yml config` | | port publié sur `127.0.0.1` ; `GRIST_FORCE_LOGIN` à "true" par défaut, "false" avec `GRIST_FORCE_LOGIN=false` |
+| `git check-ignore` d'un fichier de `livrables/sauvegardes/` | | ignoré (`.gitignore` du kit) |
+| Noms propres de la mission de référence (client, destinataire, instance, type d'entité), cherchés par `grep` dans `plugins/grist-builder`, `README.md`, `PRODUCT.md` et ce fichier | | aucun |
+| Tirets cadratins dans le kit et les références | | seuls ceux qui désignent une valeur vide (segments, option vide d'une liste) et la table de caractères de `outils/lib/pdf.js` |
+| Tirets cadratins dans les lignes ajoutées | | aucun, hors l'option vide d'une liste (`fiche.js`) |
+| `claude plugin validate` (marketplace et plugin) | | validation réussie, avertissement ICON_MISSING sur le plugin |
+
+Non lancés : tests de droits, parcours Chrome, `test:rgaa`, `test:zoom` et captures sur Grist local ; visiteur
+sans compte sur un Grist local sans connexion forcée ; « Voir en tant que » ; `npm run regles` sur un document
+existant ; outils sous Node 20 exactement.

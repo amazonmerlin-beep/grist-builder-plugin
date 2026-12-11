@@ -27,7 +27,7 @@ Mettre à jour : `claude plugin marketplace update grist-builder`, puis `claude 
 Décrire le projet à Claude (« le client veut faire remplir un questionnaire de 45 questions à ses 40
 antennes… », avec ses documents) : le skill se charge, pose le diagnostic, estime, puis guide les phases.
 
-Pour la construction, il faut sur le poste : **Node 18+**, **Docker** et **Google Chrome** (tests). Claude
+Pour la construction, il faut sur le poste : **Node 20+**, **Docker** et **Google Chrome** (tests). Claude
 vérifie et le signale s'il en manque.
 
 ## Contenu
@@ -36,7 +36,7 @@ vérifie et le signale s'il en manque.
 |---|---|
 | `plugins/grist-builder/skills/grist-builder/SKILL.md` | Point d'entrée : phases, signaux d'alerte |
 | `…/references/` | Cadrage, estimation, arbitrages, MCP Grist, widget, permissions, données (dont formulaire public par script), reprise d'un document existant, livraison |
-| `…/kit/` | Socle testé : Grist local et chargeur local du widget, construction scriptée (formulaire public compris), identité et règles d'accès, squelette du module (relecture ciblée, veille et pastilles, bouton retour, pièces jointes, fenêtres accessibles, composants de formulaire), tests par rôle dans Chrome par défaut, contrôles RGAA et zoom, captures des écrans, règles appliquées à un document existant, partage nominatif (simulation par défaut), guides et notice de confidentialité, jeu d'essai, livraison |
+| `…/kit/` | Socle testé : Grist local et chargeur local du widget, construction scriptée (formulaire public compris), identité et règles d'accès (visiteur sans compte, identité de secours), squelette du module (relecture ciblée, veille et pastilles, bouton retour, pièces jointes, fenêtres accessibles et panneau latéral, composants de formulaire, export CSV neutralisé, consignes sous les champs), tests par rôle dans Chrome par défaut, contrôles RGAA et zoom, captures des écrans, règles appliquées à un document existant, partage nominatif (simulation par défaut), guides et notice de confidentialité, jeu d'essai, livraison |
 | `docs/specs/` | Spécification |
 | `docs/tests/` | Scénarios de vérification du skill, sans et avec |
 
@@ -49,6 +49,33 @@ Issues et pull requests bienvenues : https://github.com/amazonmerlin-beep/grist-
 propose lui-même, une fois et avec votre accord, d'en ouvrir une après un défaut corrigé ou une idée
 réutilisable (section « Contribuer au plugin » de `SKILL.md`). Contenu généralisé : jamais de données, noms,
 adresses ou identifiants d'un client. Licence MIT.
+
+## Nouveautés 0.11.0 (visiteur sans compte, parcours du répondant, données personnelles, 11/12/2026)
+
+- **Droits** (`references/permissions.md`, kit) : entité non vide, rôle effectif contrôlé, rôles connus, défaut
+  sans condition vide, visiteur sans compte refusé partout sauf les paramètres publics.
+- **Identité** : écran « Connectez-vous » et lien de connexion au niveau de l'organisation, identité de secours
+  en « Voir en tant que ».
+- **Écrans** (`references/widget.md`) : parcours d'un répondant sans onglets ni barre fixe (motif), taille réelle
+  du cadre, stabilité de la mise en page, état d'enregistrement durable, fenêtre en panneau latéral, export CSV
+  neutralisé.
+- **Données personnelles** (`arbitrages.md`, `livraison.md`, gabarit de notice) : agrégats par défaut pour une
+  enquête, export tiers sous seuil, durées et purge, notice relue contre le produit, mention et consignes en
+  paramètres.
+- **Document en service** (`livraison.md`) : remplacement ou mises à jour gardées par l'ancienne valeur, contrôle
+  d'écart.
+- **Questionnaire qui évolue** (`donnees.md`, `cadrage.md`) : nouvelle version du document du client, parties
+  retirées, choix gelés, surcouche de textes, rédaction des questions.
+- **Poste** : Node 20 ou plus, Grist local sur 127.0.0.1 (connexion forcée réglable), clés de test par instance.
+
+## Nouveautés 0.10.0 (revue approfondie, 13/11/2026)
+
+- **Pièces jointes** : jeton en lecture seule pour les métadonnées, en écriture pour l'envoi seulement.
+- **Contrôle des règles** : `schema/acces.test.js` signale une règle `+U` en `rec.` seul quand une colonne
+  d'entité ou de référence reste modifiable.
+- **Actions déléguées** : `garder()` affiche l'échec d'une action déléguée.
+- **Références** : `+CRD` en `rec.` et `+U` en `newRec.`, condition non vide sur `*`, contrôles de dérive du
+  schéma, suites E2E en séquentiel.
 
 ## Nouveautés 0.9.0 (formulaires ergonomiques, 14/10/2026)
 
@@ -63,7 +90,7 @@ adresses ou identifiants d'un client. Licence MIT.
 - **Retouches du socle** : messages sans barre de couleur épaisse, texte tertiaire à 4,5:1, pastille d'onglet à 12 px,
   boutons de tri de 24 px ; en-tête de `ui.css` rendu générique.
 
-## Nouveautés 0.8.0 (retours de la mission de référence, 13/10/2026)
+## Nouveautés 0.8.0 (retours d'une mission, 13/10/2026)
 
 - **Précédent et suivant du navigateur, dans tout module** (`references/widget.md`, kit) : écran rendu tel qu'on
   l'a laissé (arguments et défilement notés en le quittant), fenêtre ouverte fermée sans changer d'écran ; test

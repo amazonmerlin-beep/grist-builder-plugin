@@ -62,6 +62,10 @@ a { color: var(--c-primaire); }
 .onglets button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px 8px; cursor: pointer; color: var(--c-texte-2); white-space: nowrap; }
 .onglets button:hover { color: var(--c-texte); }
 .onglets button[aria-current="page"] { color: var(--c-action); border-bottom-color: var(--c-action); font-weight: 600; }
+/* Le gras de l'onglet courant ne pousse pas ses voisins : chaque libellé réserve sa largeur en gras
+   (core.libelleOnglet) ; texte de remplacement vide : rien n'est lu deux fois */
+.lib-onglet { display: inline-grid; }
+.lib-onglet::after { content: attr(data-lib); content: attr(data-lib) / ""; font-weight: 600; height: 0; overflow: hidden; visibility: hidden; }
 .onglets .compteur { display: inline-block; min-width: 1.5em; padding: 0 .4em; margin-left: 4px; border-radius: 1em; background: var(--c-action); color: #fff; font-size: 12px; text-align: center; }
 
 main.contenu { flex: 1; padding: 24px 20px 64px; }
@@ -253,6 +257,8 @@ label.case input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-a
 .repere { display: inline-block; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--c-texte-2); border: 1px solid var(--c-bordure); border-radius: 1em; padding: 0 7px; margin-left: 6px; vertical-align: 1px; }
 .repere.a-remplir { color: var(--c-alerte); border-color: #E3B873; background: var(--c-alerte-fond); }
 .repere[hidden] { display: none; }
+/* Consigne sous le champ (fiche.js champ) : consigne de réponse, rappel de minimisation */
+.consigne-champ { margin: 4px 0 0; font-size: 13px; color: var(--c-texte-2); }
 /* Groupes titrés, séparés par un filet ; champs courts en ligne ; note et justification côte à côte */
 .groupe-champs { padding: 4px 0 6px; margin-bottom: 18px; border-bottom: 1px solid var(--c-filet); }
 .groupe-champs:last-child { border-bottom: 0; }
@@ -352,10 +358,24 @@ label.case input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-a
 .accordeon-corps h3:first-child { margin-top: 4px; }
 
 /* ------------------------------------------------ fenêtres */
-.voile { position: fixed; inset: 0; background: rgba(30,33,36,.4); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 40; overflow-y: auto; }
-.fenetre { background: var(--c-fond); border-radius: 6px; max-width: 760px; width: 100%; padding: 20px 24px; box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+/* Fenêtre jamais plus haute que l'écran : titre et boutons toujours visibles, le corps défile seul ; la page
+   derrière ne défile pas tant qu'elle est ouverte */
+.voile { position: fixed; inset: 0; background: rgba(30,33,36,.4); display: flex; align-items: flex-start; justify-content: center; padding: 16px; z-index: 40; overflow-y: auto; }
+html:has(.voile) { overflow: hidden; }
+.fenetre { background: var(--c-fond); border-radius: 6px; max-width: 760px; width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 20px 24px; box-shadow: 0 6px 24px rgba(0,0,0,.2); }
+.fenetre > .corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -24px; padding: 0 24px 4px; }
+.fenetre > h2, .fenetre > .fenetre-tete, .fenetre > .actions { flex: none; }
+.fenetre > .actions:empty { display: none; }
 .fenetre.large, .fenetre-large { max-width: 1100px; }
 .fenetre h2 { font-size: 18px; }
+/* Panneau latéral (fenetre({ cote: true })) : à droite, pleine hauteur, fermé par sa croix */
+.voile.voile-cote { justify-content: flex-end; padding: 0; }
+.fenetre.cote { max-width: 360px; height: 100vh; max-height: none; border-radius: 0; padding: 16px 20px; }
+.fenetre.cote > .corps { margin: 0 -20px; padding: 0 20px 4px; }
+.fenetre-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.fenetre-tete h2 { margin: 0; }
+.fenetre-croix { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: var(--rayon); background: none; color: var(--c-texte-2); cursor: pointer; }
+.fenetre-croix:hover { background: var(--c-fond-alt); color: var(--c-texte); }
 .suggestions { border: 1px solid var(--c-bordure); border-radius: var(--rayon); max-width: 520px; margin-top: 2px; background: var(--c-fond); }
 .suggestions button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 10px; cursor: pointer; }
 .suggestions button:hover, .suggestions button:focus { background: var(--c-fond-alt); }
@@ -403,7 +423,9 @@ label.case input { width: 16px; height: 16px; margin: 0; accent-color: var(--c-a
 .aide-texte h2 { margin-top: 32px; padding-top: 4px; border-top: 1px solid var(--c-bordure); }
 .aide-texte h1, .aide-texte h2, .aide-texte h3 { scroll-margin-top: calc(var(--h-entete, 0px) + 16px); }
 .aide-texte figure { margin: 14px 0 20px; }
-.aide-texte img { max-width: 100%; border: 1px solid var(--c-bordure); border-radius: var(--rayon); display: block; }
+.aide-texte img { max-width: 100%; height: auto; border: 1px solid var(--c-bordure); border-radius: var(--rayon); display: block; }
+/* Capture pas encore chargée : place réservée (vue-aide.js, captures) */
+.aide-texte img.attente { width: 100%; aspect-ratio: 16 / 10; background: var(--c-fond-alt); }
 .aide-texte figcaption { font-size: 13px; color: var(--c-texte-2); margin-top: 6px; }
 .aide-texte blockquote { margin: 14px 0; padding: 10px 16px; background: var(--c-action-clair); border-radius: var(--rayon); }
 .aide-texte blockquote p { margin: 4px 0; }

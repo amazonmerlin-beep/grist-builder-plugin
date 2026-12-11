@@ -1,4 +1,4 @@
-# Suivi — grist-builder (plugin Claude Code)
+# Suivi : grist-builder (plugin Claude Code)
 
 > **Consigne permanente : Claude met à jour CE fichier à la fin de chaque session** (avancement, cases
 > cochées, prochaines actions), et avant tout /clear ou compaction. Il tient lieu de plan de réalisation.
@@ -61,7 +61,7 @@ Rôles du kit : `repondant` (rattaché à une entité), `pilote` (lit tout), `ad
 ## c) Liste de contrôle
 - [x] Spécification validée par l'utilisateur
 - [x] Étapes 1 à 10
-- [x] Validation (`claude plugin validate .` sans avertissement), push sur GitHub
+- [x] Validation (`claude plugin validate .` réussi ; avertissement ICON_MISSING d'une CLI récente), push sur GitHub
 - [ ] Installation réelle par un collègue depuis GitHub (README)
 
 ## Version 0.2.0 (30/09/2026)
@@ -119,6 +119,17 @@ Phase « séance et parcours » d'une mission de migration : `widget.md` (écran
 rôle, réunion projetée ; connexion depuis le widget, `next` relatif), signaux d'alerte de `SKILL.md`. Vérification
 S12 à S16 (`docs/tests/verification.md`).
 
+## Version 0.8.0 (13/10/2026)
+Retours d'une mission. Précédent et suivant du navigateur dans tout module (écran rendu tel qu'on l'a laissé,
+fenêtre fermée sans changer d'écran ; test du kit étendu, vu en échec sur 0.7.0 puis réussi ; 20 unitaires,
+7 droits, 6 parcours) ; ordre de saisie (`donnees.md`, `cadrage.md`) ; tables calculées (`permissions.md`) ;
+mise à niveau d'un projet antérieur au kit (`livraison.md`). Vérification : `docs/tests/verification.md`.
+
+## Version 0.9.0 (14/10/2026)
+Formulaires ergonomiques. Règles de formulaire (`widget.md`) ; kit : `fiche.js` et section « formulaires » de
+`ui.css`, `vue.titre` et `--h-fiche` dans `app.js` ; retouches du socle. Vérifié sans Grist : 31 unitaires sur
+31, pages de démonstration dans Chrome. Vérification : `docs/tests/verification.md`.
+
 ## Version 0.10.0 (13/11/2026)
 Revue approfondie de la mission de référence (droits, formules, exports, module, E2E, accessibilité), puis relecture. Kit :
 - `core.js` : jeton en lecture seule pour `infosPiecesJointes`, en écriture pour `televerser` seulement ;
@@ -131,10 +142,30 @@ basculement de référence à essayer à chaque revue), `widget.md` (métadonné
 par `lirePiece`), `donnees.md` (contrôles de dérive schéma, formules, indicateurs, exports ; une source
 d'indicateur désactivable depuis le module reste valide), `livraison.md` (suites E2E en séquentiel).
 
+## Version 0.11.0 (11/12/2026)
+Retours d'une mission de questionnaire en ligne (13/11 au 11/12/2026 : audit de sécurité, retour juridique du
+client, parcours du répondant refondu). Kit : `schema/acces.js` et `modele.js` (entité non vide, rôle effectif
+contrôlé et jamais testé seul, rôles connus, défaut sans condition vide, visiteur sans compte, `Ma_ligne`,
+paramètres `lien_document`, `mention_coordonnees`, `consigne_champs_libres`, `consigne_pieces_jointes`) ;
+`core.js` (`identifier` avec replis et `anonyme`, `lienConnexion`, `fenetre` en panneau avec focus de repli,
+`libelleOnglet`, `csv`, message réseau) ; `app.js` (écran du visiteur sans compte) ; `fiche.js` (consigne sous
+le champ) ; `vue-aide.js` (captures) ; `construire.js` (message du partage) ; Grist local sur 127.0.0.1,
+connexion forcée réglable ; sauvegardes ignorées ; clés par instance ; gabarit de notice ; noms de mission et
+tirets cadratins retirés ; tests (`core.test.js`, `identite.test.js`, `fenetre.test.js`, `aide.test.js`).
+Références : `permissions.md` (visiteur sans compte, même entité, identité de secours, lecteur extérieur, essai
+local sans connexion forcée), `widget.md` (identité, état d'enregistrement, stabilité et taille du cadre,
+parcours d'un répondant, connexion, export CSV), `livraison.md` (tests de stabilité, mise à niveau 0.11,
+instance réelle, notice relue, contrôle d'écart, mise à jour d'un document déjà livré), `arbitrages.md`
+(restitution d'une enquête, export tiers, données personnelles, questions ajoutées, planches), `cadrage.md`,
+`donnees.md` (évolution du questionnaire), `mcp-grist.md`, `reprise.md` ; noms propres retirés. Corrigé : les
+références renvoyaient la clé d'API à un fichier `*.secret` « ignoré par git », ce que le `.gitignore` du kit
+ne fait pas. Prérequis : Node 20 ou plus. SKILL.md : neuf signaux d'alerte. Vérification :
+`docs/tests/verification.md`.
+
 ## e) Prochaines actions
 1. Faire installer le plugin par un collègue (README) et recueillir ses retours.
 2. Ajouter au kit, si les projets le demandent : outil des comptes en masse, jeu de démonstration (voir la mission de référence).
-3. Rejouer sur une copie fraîche du kit les contrôles Chrome de la 0.5.0 (parcours, axe-core, zoom, `npm run captures`), non lancés faute de mémoire ; et les tests de droits (`npm run test:acces`, avec `schema/formulaire.js` copié de l'exemple pour les deux cas du formulaire), `npm run regles -- --simulation` puis sans, sur ce document.
+3. Rejouer sur une copie fraîche du kit les contrôles Chrome de la 0.5.0 (parcours, axe-core, zoom, `npm run captures`), non lancés faute de mémoire ; et les tests de droits (`npm run test:acces`, avec `schema/formulaire.js` copié de l'exemple pour les deux cas du formulaire), `npm run regles -- --simulation` puis sans, sur ce document ; et, pour 0.11.0 : visiteur sans compte sur un Grist local sans connexion forcée (port 8486, `GRIST_FORCE_LOGIN=false`, procédure de `permissions.md`), limites du visiteur éditeur (rechargement, pièces jointes), « Voir en tant que » (`?aclAsUser_=`), `npm run regles` sur un document construit en 0.10.
 4. Essayer la section « Contribuer au plugin » sur un vrai projet (première issue proposée par le skill).
 5. ~~Reporter dans le kit les leçons de la revue d'interface de la mission de migration~~ : **fait en 0.6.0** (pièce lue à côté de la saisie, échec d'écriture visible, erreurs persistantes, outil de relevé des styles ; les autres leçons passaient déjà sans consigne, `docs/tests/verification.md`). Liste d'origine,
    **leçons de la revue d'interface de la mission de migration (12/10/2026)**, faite avec
@@ -150,7 +181,7 @@ d'indicateur désactivable depuis le module reste valide), `livraison.md` (suite
    - outil de non-régression CSS à ajouter au kit : relevé des styles calculés écran par écran, avant/après
      (`document-cible/outils/styles/releve.js` et `comparer.js` de la mission de migration ; 6 095 éléments comparés) ;
    - `g.lignes()` renvoie les listes encodées `['L', …]` : le décodage est à faire côté outils aussi
-     (bogue trouvé dans `jeu-demo.js` de la mission de migration) ;
+     (bogue trouvé dans `jeu-demo.js` de la mission de migration) (laissé en 0.11.0 : les appelants décodent eux-mêmes) ;
    - DESIGN.md + PRODUCT.md par projet : la phase de cadrage peut produire le PRODUCT.md (proposition n° 2).
 6. ~~Candidats au kit, phase séance et parcours~~ : **fait en 0.7.0** (acte lourd, accueil d'un rôle, réunion projetée, connexion ;
    l'étape finale figée passait déjà). Liste d'origine, **phase séance et parcours d'une mission de migration (12/10/2026)**, à tester
@@ -160,7 +191,21 @@ d'indicateur désactivable depuis le module reste valide), `livraison.md` (suite
    - synthèse pour une réunion projetée : « À discuter » d'abord, décision fixe à droite, précédent / suivant,
      mode « Projeter » (plein écran, texte agrandi, actions d'administration masquées) ;
    - changement de rôle confirmé (les flèches modifient un `<select>` fermé) ; étape finale figée en lecture ;
-   - un test qui mesure un élément replié passe toujours : déplier avant de mesurer.
+   - un test qui mesure un élément replié passe toujours : déplier avant de mesurer ; **fait en 0.11.0**
+     (`livraison.md`).
+7. **Candidats au kit, mission de questionnaire en ligne (11/12/2026)** :
+   - script de remplacement d'un document distant (procédure dans `livraison.md`) ;
+   - redessin sans saut (motif dans `widget.md`) ;
+   - outil de stabilité `test:stabilite` (motif dans `livraison.md`) ;
+   - état d'enregistrement durable (motif dans `widget.md`) ;
+   - chargement des guides en textes seuls ;
+   - outil de purge et d'anonymisation ;
+   - contrôle d'écart à la livraison ;
+   - surcouche de textes en CSV ;
+   - tests E2E des comptes sans entité et de « Voir en tant que » ;
+   - aide redessinée seulement quand les guides changent.
+8. **Noms de la mission de référence** restés dans ce fichier et dans `docs/specs/2026-09-29-grist-builder-design.md`
+   (dépôt public) : à remplacer si l'utilisateur l'accepte ; l'historique git les garde.
 
 ## Notes
 - Essais du kit dans `essai/` (ignoré par git), Grist local sur le port 8485 pour ne pas gêner la mission de référence.

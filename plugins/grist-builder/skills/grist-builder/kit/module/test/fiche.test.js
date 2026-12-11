@@ -34,6 +34,26 @@ test('erreur : texte sous le champ, aria-invalid et aria-describedby posés seul
   assert.match(h, /<textarea id="f-A" data-col="A" aria-describedby="err-A" aria-invalid="true">x<\/textarea><p class="erreur-champ" id="err-A">Non enregistré\.<\/p>/);
 });
 
+test('consignes : sous le champ, reliées au champ, absentes si vides', () => {
+  C.etat.params.consigne_champs_libres = 'N’écrivez ni nom ni donnée sensible.';
+  try {
+    const z = F.champ({ col: 'A', lib: 'A', type: 'zone' }, '');
+    assert.ok(z.includes('<textarea id="f-A" data-col="A" aria-describedby="cons-A">'), z);
+    assert.ok(z.includes('<p class="consigne-champ" id="cons-A">N’écrivez ni nom ni donnée sensible.</p><p class="erreur-champ" id="err-A" hidden></p>'), z);
+    assert.ok(F.champ({ col: 'A', lib: 'A', type: 'zone' }, 'x', { erreur: 'x' }).includes('aria-describedby="cons-A err-A"'));
+    for (const [c, o, quoi] of [
+      [{ col: 'B', lib: 'B' }, {}, 'champ texte'],
+      [{ col: 'B', lib: 'B', type: 'zone', consigne: false }, {}, 'consigne: false'],
+      [{ col: 'B', lib: 'B', type: 'zone' }, { lecture: true }, 'champ en lecture'],
+    ]) {
+      const h = F.champ(c, '', o);
+      assert.doesNotMatch(h, /consigne-champ|cons-B/, quoi);
+    }
+    assert.match(F.champ({ col: 'T', lib: 'T', consigne: 'Texte' }, ''), /aria-describedby="cons-T">.*<p class="consigne-champ" id="cons-T">Texte<\/p>/);
+    assert.ok(F.champ({ col: 'A', lib: 'A', type: 'zone', consigne: 'Texte' }, '').includes('<p class="consigne-champ" id="cons-A">Texte N’écrivez ni nom ni donnée sensible.</p>'));
+  } finally { delete C.etat.params.consigne_champs_libres; }
+});
+
 test('segments : « — » efface et est coché quand vide ; valeur hors liste montrée et cochée', () => {
   const c = { col: 'Urgence', lib: 'Urgence', type: 'segments', valeurs: ['Basse', 'Normale', 'Haute'] };
   const vide = F.champ(c, null);

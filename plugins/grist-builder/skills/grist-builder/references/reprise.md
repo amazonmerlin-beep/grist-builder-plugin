@@ -15,7 +15,13 @@ instance.
 - **Compter** : précharger `outils/lib/compteur-appels.js` devant chaque outil
   (`node -r ./outils/lib/compteur-appels.js outils/cloner.js <docId>`) : nombre d'appels affiché, journal
   `grist-local/appels.log` avec le total du mois.
-- **Clé d'API** : dans un fichier ignoré par git (`*.secret`), jamais affichée, jamais copiée dans un livrable.
+- **Clé d'API** : hors du dépôt, dans `~/.config/grist/<instance>.key` (droits 600), lue sans espaces ; jamais
+  affichée, jamais copiée dans un livrable. **Jamais en clair dans une commande** : ni en argument d'un
+  processus (`curl -H "Authorization: Bearer …"` lancé par `execFileSync` : à l'échec, la commande s'imprime en
+  entier, clé comprise), ni écrite en valeur dans la commande. La lire du fichier au lancement :
+  `GRIST_API_KEY="$(tr -d '[:space:]' < ~/.config/grist/<instance>.key)" GRIST_URL=https://<instance> node outils/<outil>.js …`
+  (la commande affichée ne contient que le chemin du fichier) ; pour `curl`, un fichier d'en-têtes
+  (`curl -H @fichier`). Le `.gitignore` du kit n'ignore pas `*.secret` : ne pas ranger de clé dans le dépôt.
 - **Données personnelles** (CV, adresses) : le clone reste sur le poste. Ne pas le mettre dans un dépôt.
 
 ## Étudier hors ligne

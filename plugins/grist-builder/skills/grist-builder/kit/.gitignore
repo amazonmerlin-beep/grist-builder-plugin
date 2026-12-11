@@ -6,4 +6,6 @@ grist-local/doc-courant.json
 grist-local/doc-*.json
 grist-local/appels.log
 livrables/*.grist
+# Sauvegardes d'un document distant avant une mise à jour : elles contiennent les comptes et les réponses
+livrables/sauvegardes/
 tests-e2e/captures/

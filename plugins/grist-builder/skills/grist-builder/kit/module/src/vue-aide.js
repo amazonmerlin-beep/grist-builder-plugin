@@ -12,7 +12,15 @@
   const courant = () => { const l = guides(); return l.find(g => g.Cle === e.arg.guide) || l.find(g => pourMoi(g) && !enFin(g)) || l.find(g => !enFin(g)) || l[0]; };
   // Largeur réduite : le sommaire « Dans ce guide » est replié, pour ne pas repousser le texte (il reste dépliable)
   const etroit = () => !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
-  const imageDiff = (nom, alt) => `<img data-image="${esc(nom)}" alt="${alt}" loading="lazy">`;
+  // Adresse et dimensions gardées après le premier chargement : un guide réaffiché ne se replie pas puis ne regrandit
+  // pas sous les yeux du lecteur
+  const captures = new Map();   // nom → { url, l, h }
+  const imageDiff = (nom, alt) => {
+    const c = captures.get(nom);
+    return c && c.l && c.h
+      ? `<img data-image="${esc(nom)}" alt="${alt}" src="${esc(c.url)}" width="${c.l}" height="${c.h}">`
+      : `<img data-image="${esc(nom)}" alt="${alt}" class="attente">`;
+  };
 
   /** Contenu d'un guide, images à résoudre ensuite par resoudreImages. {{cle}} : valeur du paramètre (« [cle à fixer] » s'il manque). */
   const avecParametres = t => String(t || '').replace(/\{\{(\w+)\}\}/g, (_, k) => C.param(k) || `[${k} à fixer]`);
@@ -29,8 +37,10 @@
     const parNom = new Map(infos.filter(f => f.url).map(f => [f.nom, f.url]));
     for (const im of imgs) {
       const u = parNom.get(im.dataset.image);
-      if (u) im.src = u;
-      else im.replaceWith(Object.assign(document.createElement('span'), { className: 'discret petit', textContent: `[capture « ${im.dataset.image} » indisponible]` }));
+      if (u) {
+        im.addEventListener('load', () => { im.classList.remove('attente'); captures.set(im.dataset.image, { url: u, l: im.naturalWidth, h: im.naturalHeight }); }, { once: true });
+        if (im.getAttribute('src') !== u) im.src = u;
+      } else im.replaceWith(Object.assign(document.createElement('span'), { className: 'discret petit', textContent: `[capture « ${im.dataset.image} » indisponible]` }));
     }
   }
 
@@ -70,9 +80,10 @@
   // Un guide dans une fenêtre, depuis un écran sans onglet Aide (compte non reconnu, demande d'accès)
   A.actions['voir-guide'] = el => {
     const g = guides().find(x => x.Cle === el.dataset.cle);
-    if (g) C.fenetre(g.Titre, `<div class="aide-texte">${rendreGuide(g)}</div>`, { large: true });
+    // Captures résolues une fois la fenêtre ouverte (sinon ses images resteraient sans adresse)
+    if (g) C.fenetre(g.Titre, `<div class="aide-texte">${rendreGuide(g)}</div>`, { large: true, apresOuverture: v => resoudreImages(v, g) });
     else C.toast('Document indisponible.', 'erreur');
   };
 
-  L.aide = { guides, rendreGuide, resoudreImages };
+  L.aide = { guides, rendreGuide, resoudreImages, captures };
 })(globalThis.Formulaire = globalThis.Formulaire || {});

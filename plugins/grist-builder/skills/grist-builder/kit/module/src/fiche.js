@@ -1,4 +1,4 @@
-// Formulaire.fiche — formulaires : fiche à étapes (en-tête fixe, navigation en colonne, une section à la fois) et champs
+// Formulaire.fiche : formulaires, fiche à étapes (en-tête fixe, navigation en colonne, une section à la fois) et champs
 // (texte, zone, nombre, liste, choix, segments, note, interrupteur, case) avec le repère « à remplir ».
 // Règles : references/widget.md, « Formulaires et fiches de saisie ». Styles : ui.css, section « formulaires ».
 // Tout texte venant du document passe par esc ; les paramètres dits « HTML » sont fournis par la vue.
@@ -17,23 +17,32 @@
     return ` <span class="repere${manque ? ' a-remplir' : ''}"${c.requis ? ' data-requis="1"' : ''}${c.repere ? ` data-mot="${esc(c.repere)}"` : ''}${texte ? '' : ' hidden'}>${esc(texte)}</span>`;
   }
   /**
-   * Un champ, libellé compris. c : { col, lib, type, requis, repere, exemple, valeurs, max, min, pas, zeroVide }.
+   * Un champ, libellé compris. c : { col, lib, type, requis, repere, exemple, consigne, valeurs, max, min, pas, zeroVide }.
    * type : 'texte' (défaut), 'zone', 'nombre', 'liste', 'choix', 'segments' (3 à 5 valeurs), 'note' (sur c.max, 10 par
    * défaut), 'interrupteur', 'case'. valeurs : [valeur] ou [[valeur, libellé]] (liste seulement).
    * v : valeur stockée. o : { lecture: true (champ désactivé), erreur: 'texte affiché sous le champ' }.
-   * Identifiants : f-<col> (champ ou groupe), err-<col> (zone d'erreur, présente et masquée tant qu'il n'y en a pas).
+   * consigne : phrase affichée sous le champ (consigne de réponse de la question) ; false retire aussi la consigne
+   * des zones de texte libre (paramètre consigne_champs_libres).
+   * Identifiants : f-<col> (champ ou groupe), cons-<col> (consigne, si elle existe), err-<col> (zone d'erreur, présente
+   * et masquée tant qu'il n'y en a pas).
    * data-col porte la colonne : l'action « saisie » de la vue l'écrit (F.valeur(el) donne la valeur).
    */
   function champ(c, v, o = {}) {
     const col = esc(c.col), id = `f-${col}`, type = c.type || 'texte', lib = esc(c.lib);
+    // Consigne sous le champ : consigne de réponse de la question (c.consigne) puis, sous une zone de texte libre,
+    // consigne de minimisation (paramètre du client) ; c.consigne === false retire les deux ; seule phrase admise
+    // sous un champ
+    const consigne = o.lecture || c.consigne === false ? '' : [c.consigne, type === 'zone' ? C.param('consigne_champs_libres') : ''].filter(Boolean).join(' ');
     const dis = o.lecture ? ' disabled' : '';
-    const decrit = o.erreur ? ` aria-describedby="err-${col}"` : '';
+    const ids = [consigne ? `cons-${col}` : '', o.erreur ? `err-${col}` : ''].filter(Boolean).join(' ');
+    const decrit = ids ? ` aria-describedby="${ids}"` : '';
     const invalide = o.erreur ? ' aria-invalid="true"' : '';
     const zoneErr = `<p class="erreur-champ" id="err-${col}"${o.erreur ? '' : ' hidden'}>${esc(o.erreur || '')}</p>`;
+    const sousChamp = (consigne ? `<p class="consigne-champ" id="cons-${col}">${esc(consigne)}</p>` : '') + zoneErr;
     const estVide = vide(v, c);
     if (type === 'case' || type === 'interrupteur') {
       const role = type === 'interrupteur' ? ' role="switch"' : '';
-      return `<div class="question"><label class="${type}"><input type="checkbox"${role} id="${id}" data-col="${col}"${v ? ' checked' : ''}${decrit}${invalide}${dis}> ${lib}</label>${zoneErr}</div>`;
+      return `<div class="question"><label class="${type}"><input type="checkbox"${role} id="${id}" data-col="${col}"${v ? ' checked' : ''}${decrit}${invalide}${dis}> ${lib}</label>${sousChamp}</div>`;
     }
     if (type === 'segments' || type === 'choix') {
       const vals = c.valeurs || [];
@@ -46,18 +55,18 @@
       if (type === 'segments') {
         // Premier bouton « — » : efface la valeur (lu « Non renseigné »)
         const effacer = radio('', 'vide', '<span aria-hidden="true">—</span><span class="sr-only">Non renseigné</span>');
-        return `<fieldset class="question segments-q" id="${id}"${decrit}>${legende}<div class="segments">${effacer}${tous.map((x, i) => radio(x, i, `<span>${libVal(x)}</span>`)).join('')}</div>${zoneErr}</fieldset>`;
+        return `<fieldset class="question segments-q" id="${id}"${decrit}>${legende}<div class="segments">${effacer}${tous.map((x, i) => radio(x, i, `<span>${libVal(x)}</span>`)).join('')}</div>${sousChamp}</fieldset>`;
       }
-      return `<fieldset class="question options" id="${id}"${decrit}>${legende}${tous.map((x, i) => radio(x, i, ` ${libVal(x)}`)).join('')}${zoneErr}</fieldset>`;
+      return `<fieldset class="question options" id="${id}"${decrit}>${legende}${tous.map((x, i) => radio(x, i, ` ${libVal(x)}`)).join('')}${sousChamp}</fieldset>`;
     }
     if (type === 'liste') {
       const opts = (c.valeurs || []).map(x => (Array.isArray(x) ? x : [x, x]));
       const cur = estVide ? '' : String(v);
       if (cur && !opts.some(([x]) => String(x) === cur)) opts.push([cur, `${cur} (hors liste)`]);
-      return `<div class="question"><label for="${id}">${lib}${repere(c, estVide)}</label><select id="${id}" data-col="${col}"${decrit}${invalide}${dis}><option value="">—</option>${opts.map(([x, l]) => `<option value="${esc(x)}"${String(x) === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>${zoneErr}</div>`;
+      return `<div class="question"><label for="${id}">${lib}${repere(c, estVide)}</label><select id="${id}" data-col="${col}"${decrit}${invalide}${dis}><option value="">—</option>${opts.map(([x, l]) => `<option value="${esc(x)}"${String(x) === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>${sousChamp}</div>`;
     }
     const val = estVide ? '' : v;
-    // Une aide devient au plus un exemple dans le champ vide ; jamais une phrase sous le libellé
+    // Une aide devient au plus un exemple dans le champ vide ; jamais une phrase sous le libellé (la consigne va sous le champ)
     const exemple = c.exemple && !o.lecture ? ` placeholder="${esc(c.exemple)}"` : '';
     const attrs = `id="${id}" data-col="${col}"`;
     let ctl, lu = '';
@@ -71,7 +80,7 @@
       const entier = c.pas !== undefined && Number.isInteger(Number(c.pas)) ? ' inputmode="numeric"' : '';
       ctl = `<input ${attrs} type="number"${bornes}${entier} value="${esc(val)}"${exemple}${decrit}${invalide}${dis}>`;
     } else ctl = `<input ${attrs} type="text" value="${esc(val)}"${exemple}${decrit}${invalide}${dis}>`;
-    return `<div class="question"><label for="${id}">${lib}${lu}${repere(c, estVide)}</label>${ctl}${zoneErr}</div>`;
+    return `<div class="question"><label for="${id}">${lib}${lu}${repere(c, estVide)}</label>${ctl}${sousChamp}</div>`;
   }
   // Valeur à écrire d'après le champ modifié : case → booléen ; vide (« — » compris) → null ; nombre → Number ;
   // texte sans espaces autour
